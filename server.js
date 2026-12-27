@@ -851,7 +851,7 @@ const server = http.createServer(async (req, res) => {
         200,
         views.whatsappConnectPage({
           user,
-          appId: env('META_APP_ID'),
+          appId: whatsapp.appId(),
           configId: env('WHATSAPP_CONFIG_ID'),
           version: env('GRAPH_VERSION', 'v27.0'),
         })
@@ -945,7 +945,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'POST') {
         const raw = await readBody(req, 2 * 1024 * 1024);
-        const sig = meta.verifySignature(raw, req.headers['x-hub-signature-256']);
+        const sig = meta.verifySignature(raw, req.headers['x-hub-signature-256'], whatsapp.appSecret());
         if (!sig.ok) {
           console.warn('whatsapp webhook rejected:', sig.reason);
           return send(res, 401, 'invalid signature', { 'content-type': 'text/plain' });
