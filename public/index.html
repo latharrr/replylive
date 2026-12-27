@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ReplyLive · AI replies for creators</title>
+<meta name="description" content="ReplyLive answers questions in your YouTube live chat, replies to your comments and Instagram DMs, and moves interested viewers to WhatsApp." />
+<meta name="theme-color" content="#F7F5F0" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="ReplyLive" />
+<meta property="og:title" content="ReplyLive · AI replies for creators" />
+<meta property="og:description" content="ReplyLive answers questions in your YouTube live chat, replies to your comments and Instagram DMs, and moves interested viewers to WhatsApp." />
+<meta property="og:url" content="https://app.143.lat" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2314141A'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23FFD23F'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23FFD23F' stroke-opacity='.45' stroke-width='2.5'/%3E%3C/svg%3E" type="image/svg+xml" />
+<link rel="preload" href="https://deepanshulathar.com/fonts/archivo-var.woff2" as="font" type="font/woff2" crossorigin />
+<style>
+@font-face{font-family:"Archivo";src:url(https://deepanshulathar.com/fonts/archivo-var.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+
+:root{
+  --paper:#F7F5F0; --card:#FFFFFF; --ink:#14141A; --muted:#5B6270;
+  --violet:#1746D1; --violet-soft:#EDF1FE; --lime:#FFD23F;
+  --line:rgba(17,19,23,.12); --line-soft:rgba(17,19,23,.07);
+  --font:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --pad:clamp(20px,5vw,48px);
+  --radius:24px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.6 var(--font);-webkit-font-smoothing:antialiased}
+img,svg{display:block;max-width:100%}
+a{color:inherit}
+h1,h2,h3{margin:0;font-weight:600;line-height:1.05;letter-spacing:-.03em}
+p{margin:0}
+.wrap{max-width:1080px;margin:0 auto;padding:0 var(--pad)}
+.skip{position:absolute;left:-9999px;top:8px;background:#fff;color:var(--ink);padding:12px 18px;border-radius:8px;z-index:9}
+.skip:focus{left:8px}
+:focus-visible{outline:3px solid var(--violet);outline-offset:3px}
+
+/* top bar */
+.top{border-bottom:1px solid var(--line-soft);background:var(--paper)}
+.top-in{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px;padding-top:10px;padding-bottom:10px}
+.brand{display:inline-block;text-decoration:none}
+.brand b{display:block;font-size:19px;font-weight:600;letter-spacing:-.02em;line-height:1.1}
+.brand span{display:block;margin-top:3px;font-size:11px;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+.top-right{display:flex;align-items:center;gap:10px}
+.btn-signin{display:inline-flex;align-items:center;height:40px;padding:0 18px;border-radius:13px;background:var(--ink);color:#fff;font:600 14px/1 var(--font);text-decoration:none}
+.btn-signin:hover{background:#000}
+
+/* hero */
+.hero{padding:clamp(48px,8vw,84px) 0 clamp(32px,5vw,48px)}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.eyebrow::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 1px rgba(17,19,23,.12) inset}
+h1{font-size:clamp(38px,6.4vw,68px);max-width:19ch;margin:18px 0 0}
+.lede{margin-top:22px;max-width:56ch;font-size:clamp(17px,1.6vw,20px);color:#2B2F38}
+
+/* section scaffolding */
+section{scroll-margin-top:80px}
+.sec{padding:clamp(44px,7vw,76px) 0}
+.sec--white{background:var(--card);border-top:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft)}
+.sec-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.num{font-size:12px;font-weight:600;letter-spacing:.12em;color:var(--muted);font-variant-numeric:tabular-nums}
+.sec-head h2{font-size:clamp(26px,3.4vw,38px)}
+.sec-sub{margin-top:14px;max-width:62ch;color:var(--muted);font-size:17px}
+.chip{display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;background:var(--violet-soft);color:var(--violet)}
+.chip--lime{background:rgba(255,210,63,.28);color:#6B4B00}
+
+/* connect */
+.connect-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:30px}
+.tile{border:1px solid var(--line);border-radius:var(--radius);padding:22px;background:var(--card);display:flex;flex-direction:column;gap:12px}
+.tile-ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--paper);border:1px solid var(--line-soft);color:var(--ink)}
+.tile h3{font-size:18px;letter-spacing:-.02em}
+.tile p{font-size:13.5px;color:var(--muted);line-height:1.5}
+.tile .btn-connect{margin-top:auto;display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 18px;border-radius:14px;background:var(--violet);color:#fff;font:600 14px/1 var(--font);text-decoration:none}
+.tile .btn-connect:hover{background:#1239ad}
+.note{margin-top:18px;font-size:13.5px;line-height:1.55;color:var(--muted);max-width:78ch}
+.note strong{color:var(--ink);font-weight:600}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(20px,3vw,40px);margin-top:34px}
+.step{padding-top:22px;border-top:1px solid var(--line)}
+.step-n{font-size:12px;font-weight:600;letter-spacing:.12em;color:var(--violet)}
+.step h3{font-size:20px;margin-top:10px;letter-spacing:-.02em}
+.step p{margin-top:8px;font-size:15.5px;color:var(--muted)}
+
+/* features */
+.features{display:grid;grid-template-columns:repeat(2,1fr);margin-top:32px;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.feature{padding:26px 24px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--card)}
+.feature h3{font-size:17px;letter-spacing:-.01em}
+.feature p{margin-top:8px;font-size:14.5px;line-height:1.55;color:var(--muted)}
+
+/* example chat */
+.chat-wrap{display:grid;grid-template-columns:minmax(0,560px);justify-content:center;margin-top:32px}
+.chat{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:18px;box-shadow:0 18px 40px -28px rgba(17,19,23,.35)}
+.chat-head{display:flex;align-items:center;gap:10px;padding:2px 6px 14px;border-bottom:1px solid var(--line-soft)}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600}
+.chat-who{font-size:14px;font-weight:600}
+.chat-who small{display:block;font-size:11.5px;font-weight:500;color:var(--muted)}
+.chat-body{display:flex;flex-direction:column;gap:10px;padding:16px 4px 6px}
+.msg{max-width:86%;padding:11px 14px;border-radius:16px;font-size:14.5px;line-height:1.45}
+.msg-them{align-self:flex-start;background:var(--paper);border:1px solid var(--line-soft);border-bottom-left-radius:6px}
+.msg-bot{align-self:flex-end;background:var(--violet);color:#fff;border-bottom-right-radius:6px}
+.msg-bot em{font-style:normal;opacity:.72;font-size:12.5px}
+.msg-link{align-self:flex-end;display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;border:1px dashed rgba(17,19,23,.28);font-size:13px;color:var(--muted)}
+.chat-foot{display:flex;align-items:center;gap:8px;padding:12px 6px 2px;border-top:1px solid var(--line-soft);margin-top:10px;font-size:12.5px;color:var(--muted)}
+.caption{margin:18px auto 0;max-width:62ch;font-size:13.5px;color:var(--muted);text-align:center}
+
+/* controls */
+.controls{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:30px}
+.control{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.control h3{font-size:16px}
+.control p{margin-top:6px;font-size:14px;color:var(--muted);line-height:1.55}
+
+/* dashboard */
+.dash{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:clamp(18px,3vw,28px);margin-top:30px}
+.dash-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--line-soft)}
+.dash-title{font-size:15px;font-weight:600}
+.dash-title small{display:block;font-weight:500;font-size:12.5px;color:var(--muted);margin-top:2px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:22px 0 6px}
+.stat{background:var(--paper);border:1px solid var(--line-soft);border-radius:18px;padding:16px 18px}
+.stat b{display:block;font-size:clamp(24px,2.6vw,30px);font-weight:600;letter-spacing:-.03em;line-height:1.1;color:var(--muted);font-variant-numeric:tabular-nums}
+.stat span{display:block;margin-top:4px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.dash-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:16px;border-top:1px solid var(--line-soft);margin-top:16px;font-size:13.5px;color:var(--muted)}
+
+/* footer */
+footer{background:var(--ink);color:#fff;padding:clamp(44px,6vw,64px) 0 32px}
+.foot{display:flex;justify-content:space-between;gap:32px;flex-wrap:wrap}
+.foot-brand{font-size:18px;font-weight:600;letter-spacing:-.02em}
+.foot-brand span{color:var(--lime)}
+.foot-line{margin-top:10px;font-size:14px;color:rgba(255,255,255,.62);max-width:34ch}
+.foot-links{display:flex;gap:48px;flex-wrap:wrap}
+.foot-h{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:12px}
+.foot ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14.5px}
+.foot a{color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.22);padding-bottom:1px}
+.foot a:hover{border-color:#fff}
+.legal{margin-top:44px;padding-top:20px;border-top:1px solid rgba(255,255,255,.14);display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-size:12.5px;color:rgba(255,255,255,.55)}
+
+@media (max-width:860px){
+  .connect-grid,.steps,.features,.controls{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:620px){
+  body{font-size:16.5px}
+  .stats{grid-template-columns:1fr;gap:10px}
+  .stat{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 16px}
+  .stat span{margin-top:0}
+  .foot-links{gap:32px}
+  .chat{padding:14px;border-radius:22px}
+  .msg{max-width:92%}
+}
+
+/* phone safety: nothing may widen the page, and every control is thumb sized */
+body{overflow-wrap:anywhere}
+.tile,.step,.feature,.control,.stat,.chat,.dash,.note,.foot,.foot-links,.top-in{min-width:0}
+@media (max-width:620px){
+  .btn-signin{height:44px;padding:0 16px}
+  .tile .btn-connect{min-height:46px}
+  .foot a{display:inline-block;padding:6px 0}
+  .top-in{min-height:60px}
+  .wrap{padding-left:16px;padding-right:16px}
+  .hero{padding-top:36px}
+  h1{font-size:clamp(30px,9vw,44px)}
+  .chat-body .msg{font-size:14px}
+  .foot-links{gap:28px}
+  .legal{flex-direction:column;gap:8px}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="/"><b>ReplyLive</b><span>by Lathar Labs</span></a>
+    <div class="top-right"><a class="btn-signin" href="/signin">Sign in</a></div>
+  </div>
+</header>
+
+<main id="main">
+
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">AI replies for creators</p>
+      <h1>Every viewer question, answered live.</h1>
+      <p class="lede">ReplyLive answers questions in your YouTube live chat, replies to your comments and Instagram DMs, and moves interested viewers to WhatsApp. You teach or stream. ReplyLive handles the repeated questions.</p>
+    </div>
+  </section>
+
+  <section class="sec sec--white" id="connect">
+    <div class="wrap">
+      <div class="sec-head"><span class="num">01</span><h2>Connect your accounts</h2></div>
+      <p class="sec-sub">Connect YouTube, Instagram and WhatsApp. You approve access on each platform, and ReplyLive never sees your password.</p>
+
+      <div class="connect-grid">
+        <div class="tile">
+          <div class="tile-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="4" width="17" height="12" rx="3.5"/><path d="M8.4 7.8v4.4l4-2.2-4-2.2Z" fill="currentColor" stroke="none"/></svg>
+          </div>
+          <h3>YouTube <span class="chip chip--lime">Coming soon</span></h3>
+          <p>Live chat and comments on your videos and Shorts.</p>
+          <a class="btn-connect" href="/signin">Connect YouTube</a>
+        </div>
+
+        <div class="tile">
+          <div class="tile-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.6" y="1.6" width="16.8" height="16.8" rx="5"/><circle cx="10" cy="10" r="4"/><circle cx="14.9" cy="5.1" r="1" fill="currentColor" stroke="none"/></svg>
+          </div>
+          <h3>Instagram</h3>
+          <p>Comments on your posts and reels, and direct messages.</p>
+          <a class="btn-connect" href="/signin">Connect Instagram</a>
+        </div>
+
+        <div class="tile">
+          <div class="tile-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.2 7.6a11 11 0 0 1 15.6 0l-2 2a8.2 8.2 0 0 0-11.6 0l-2-2Z"/><path d="M6.3 11.7a5.6 5.6 0 0 1 7.4 0l-2 2a2.8 2.8 0 0 0-3.4 0l-2-2Z"/></svg>
+          </div>
+          <h3>WhatsApp <span class="chip chip--lime">Coming soon</span></h3>
+          <p>Where follow ups and interested viewers end up.</p>
+          <a class="btn-connect" href="/signin">Connect WhatsApp</a>
+        </div>
+      </div>
+
+      <p class="note"><strong>Instagram connects today.</strong> The button takes you to sign in, and from the dashboard you connect your Instagram professional account with Meta's own login. YouTube and WhatsApp are coming soon: their buttons take you to sign in too, and nothing is connected for them yet.</p>
+    </div>
+  </section>
+
+  <section class="sec" id="how">
+    <div class="wrap">
+      <div class="sec-head"><span class="num">02</span><h2>How it works</h2></div>
+      <div class="steps">
+        <div class="step">
+          <p class="step-n">STEP 01</p>
+          <h3>Connect your accounts</h3>
+          <p>Connect YouTube, Instagram and WhatsApp. You approve access on each platform, and ReplyLive never sees your password.</p>
+        </div>
+        <div class="step">
+          <p class="step-n">STEP 02</p>
+          <h3>Add your information</h3>
+          <p>Add your course or product details, fees, timings, links and common questions. ReplyLive answers only from this.</p>
+        </div>
+        <div class="step">
+          <p class="step-n">STEP 03</p>
+          <h3>Go live</h3>
+          <p>Viewers tag ReplyLive in live chat and ask anything. Comments and DMs get replies, and interested viewers are sent to your WhatsApp.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec sec--white" id="does">
+    <div class="wrap">
+      <div class="sec-head"><span class="num">03</span><h2>What it does</h2></div>
+      <p class="sec-sub">Four jobs, all of them the same one: the questions you answer every single stream, answered without you typing them again.</p>
+      <div class="features">
+        <div class="feature"><h3>Live chat replies</h3><p>Answers viewer questions during your YouTube live, in the language your audience uses.</p></div>
+        <div class="feature"><h3>Comment replies</h3><p>Replies to useful questions on your videos, Shorts, posts and reels. Simple praise is left alone.</p></div>
+        <div class="feature"><h3>DM replies</h3><p>Answers Instagram direct messages, and sends one private reply to a commenter who needs details.</p></div>
+        <div class="feature"><h3>WhatsApp follow up</h3><p>Sends course details, fee reminders and follow ups to viewers who showed interest. These messages use credits you buy in ReplyLive.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="example">
+    <div class="wrap">
+      <div class="sec-head"><span class="num">04</span><h2>What a reply looks like</h2><span class="chip">Example</span></div>
+      <div class="chat-wrap">
+        <div class="chat">
+          <div class="chat-head">
+            <span class="avatar" aria-hidden="true">A</span>
+            <span class="chat-who">Aarav <small>YouTube live chat</small></span>
+          </div>
+          <div class="chat-body">
+            <p class="msg msg-them">What time does the next batch start?</p>
+            <p class="msg msg-bot">The next batch is the evening one. I have sent the timings to your WhatsApp. <em>(example reply)</em></p>
+            <p class="msg msg-them">And what are the fees?</p>
+            <p class="msg msg-bot">The fee details and both batch options are in the same WhatsApp message. <em>(example reply)</em></p>
+            <span class="msg-link">WhatsApp link sent to the viewer · example</span>
+          </div>
+          <div class="chat-foot"><span class="chip chip--lime">Example</span> Written to show the shape of a reply.</div>
+        </div>
+      </div>
+      <p class="caption">An example conversation, not a real viewer. No real timings, fees or figures are shown.</p>
+    </div>
+  </section>
+
+  <section class="sec sec--white" id="control">
+    <div class="wrap">
+      <div class="sec-head"><span class="num">05</span><h2>You stay in control</h2></div>
+      <div class="controls">
+        <div class="control"><h3>Replies on or off</h3><p>Turn replies off at any time, for one platform or for all of them, and take the conversation yourself.</p></div>
+        <div class="control"><h3>Automatic or approved</h3><p>Choose automatic replies, or approve each reply before it goes out.</p></div>
+        <div class="control"><h3>Topics it must never answer</h3><p>Set the subjects ReplyLive must never answer, and it will ask the viewer to confirm with you instead.</p></div>
+        <div class="control"><h3>Disconnect and delete</h3><p>Disconnect any account, and request deletion of your data at any time.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="dashboard">
+    <div class="wrap">
+      <div class="sec-head"><span class="num">06</span><h2>Your dashboard</h2><span class="chip">Sample</span></div>
+      <p class="sec-sub">One screen for the day: what was asked, what got answered, what still needs you, and who was sent to WhatsApp.</p>
+      <div class="dash">
+        <div class="dash-top">
+          <div class="dash-title">Today <small>No account connected yet</small></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>&mdash;</b><span>Questions asked</span></div>
+          <div class="stat"><b>&mdash;</b><span>Answered</span></div>
+          <div class="stat"><b>&mdash;</b><span>Unanswered</span></div>
+          <div class="stat"><b>&mdash;</b><span>Leads sent to WhatsApp</span></div>
+        </div>
+        <div class="dash-foot">This is the empty state. Figures appear here once an account is connected and a live has run.</div>
+      </div>
+      <p class="caption">A sample of the dashboard layout. There are no figures in it because there is no account data yet.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div>
+        <p class="foot-brand">Reply<span>Live</span></p>
+        <p class="foot-line">ReplyLive by Lathar Labs.</p>
+      </div>
+      <div class="foot-links">
+        <div>
+          <p class="foot-h">Legal</p>
+          <ul>
+            <li><a href="https://deepanshulathar.com/labs/privacy">Privacy policy</a></li>
+            <li><a href="https://deepanshulathar.com/labs/terms">Terms of service</a></li>
+            <li><a href="https://deepanshulathar.com/labs/data-deletion">Data deletion</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="foot-h">Contact</p>
+          <ul>
+            <li><a href="mailto:deepanshulathar@gmail.com">deepanshulathar@gmail.com</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="legal">
+      <span>© 2026 Lathar Labs · app.143.lat</span>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
