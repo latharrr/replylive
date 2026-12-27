@@ -10,6 +10,8 @@ loadEnv();
 const { Store } = require('./lib/store');
 const { encrypt, decrypt } = require('./lib/crypto');
 const meta = require('./lib/meta');
+const whatsapp = require('./lib/whatsapp');
+const youtube = require('./lib/youtube');
 const ai = require('./lib/ai');
 const views = require('./lib/views');
 
@@ -45,6 +47,26 @@ function configState() {
     };
   }
   return { ready: true, missing: [] };
+}
+
+function waConfigState() {
+  if (!whatsapp.ready()) {
+    return {
+      ready: false,
+      reason: 'WhatsApp signup is not configured on the server yet (missing ' + whatsapp.missing().join(', ') + ').',
+    };
+  }
+  return { ready: true };
+}
+
+function ytConfigState() {
+  if (!youtube.ready()) {
+    return {
+      ready: false,
+      reason: 'YouTube is not configured on the server yet (missing ' + youtube.missing().join(', ') + ').',
+    };
+  }
+  return { ready: true };
 }
 
 // ---------------------------------------------------------------- live updates (SSE)
@@ -200,6 +222,9 @@ function connectionForIgId(igId) {
 }
 
 async function sendApprovedReply(event, user, text) {
+  const platform = event.platform || 'instagram';
+  if (platform === 'whatsapp') return sendWhatsAppReply(event, user, text);
+  if (platform === 'youtube') return sendYouTubeReply(event, user, text);
   const conn = store.connection(user.id);
   if (!conn) return store.updateEvent(event.id, { status: 'error', error: 'no connected Instagram account' });
   const token = connToken(conn);
@@ -249,6 +274,290 @@ async function sendApprovedReply(event, user, text) {
   }
 }
 
+async function sendWhatsAppReply(event, user, text) {
+  const conn = store.waConnection(user.id);
+  if (!conn) return store.updateEvent(event.id, { status: 'error', error: 'no connected WhatsApp number' });
+  const token = connToken(conn);
+  if (!token) return store.updateEvent(event.id, { status: 'error', error: 'the stored WhatsApp token could not be read' });
+  const win = whatsapp.windowState(event.lastInboundAt || event.receivedAt);
+  if (!win.open) {
+    console.warn('whatsapp send refused locally: window closed for', event.id);
+    return store.updateEvent(event.id, {
+      status: 'error',
+      replyText: text,
+      windowOpen: false,
+      windowNote: win.note,
+      error: 'WhatsApp only allows a free-form reply inside the 24 hour window. ' + win.note,
+    });
+  }
+  try {
+    const body = await whatsapp.sendText(conn.phoneNumberId, token, event.waId || event.igsid, text);
+    const mid = body.messages && body.messages[0] ? body.messages[0].id : null;
+    const rec = store.addEvent({
+      userId: user.id,
+      platform: 'whatsapp',
+      type: 'outbound_wa',
+      sourceId: 'out:' + (mid || Date.now()),
+      waId: event.waId || event.igsid,
+      username: event.username || event.waId || 'contact',
+      text,
+      messageId: mid,
+      status: 'sent',
+      source: 'agent',
+      tReceived: Date.now(),
+      result: 'WhatsApp reply sent to ' + (event.username || event.waId) + ' \u00b7 message id ' + (mid || '(none returned)'),
+    });
+    pushEvent(user.id, rec, true);
+    return store.updateEvent(event.id, {
+      status: 'sent',
+      replyText: text,
+      sentAt: new Date().toISOString(),
+      error: null,
+      windowOpen: true,
+      windowNote: win.note,
+      result: 'WhatsApp reply sent \u00b7 message id ' + (mid || '(none returned)'),
+    });
+  } catch (err) {
+    const summary = whatsapp.formatError(err.body ? err.body.error : err.detail || err.message);
+    console.error('whatsapp send failed', event.id, summary);
+    return store.updateEvent(event.id, { status: 'error', replyText: text, error: summary });
+  }
+}
+
+async function ytAccessToken(conn) {
+  if (!conn || !conn.refreshEnc) throw new Error('the stored YouTube refresh token could not be read');
+  const refresh = decrypt(conn.refreshEnc, tokenKey());
+  const out = await youtube.refreshAccessToken(refresh);
+  return out.access_token;
+}
+
+async function sendYouTubeReply(event, user, text) {
+  const conn = store.ytConnection(user.id);
+  if (!conn) return store.updateEvent(event.id, { status: 'error', error: 'no connected YouTube channel' });
+  try {
+    const access = await ytAccessToken(conn);
+    if (event.type === 'yt_live') {
+      const body = await youtube.sendLiveChat(access, event.liveChatId, text);
+      const id = body.id || null;
+      const rec = store.addEvent({
+        userId: user.id,
+        platform: 'youtube',
+        type: 'outbound_yt',
+        sourceId: 'out:' + (id || Date.now()),
+        username: event.username || 'viewer',
+        text,
+        messageId: id,
+        status: 'sent',
+        source: 'agent',
+        tReceived: Date.now(),
+        result: 'Posted in the YouTube live chat \u00b7 id ' + (id || '(none returned)'),
+      });
+      pushEvent(user.id, rec, true);
+      return store.updateEvent(event.id, {
+        status: 'sent',
+        replyText: text,
+        sentAt: new Date().toISOString(),
+        error: null,
+        result: 'Posted in the live chat \u00b7 id ' + (id || '(none returned)'),
+      });
+    }
+    const body = await youtube.replyToComment(access, event.commentId, text);
+    const id = body.id || null;
+    const rec = store.addEvent({
+      userId: user.id,
+      platform: 'youtube',
+      type: 'outbound_yt',
+      sourceId: 'out:' + (id || Date.now()),
+      username: event.username || 'viewer',
+      text,
+      messageId: id,
+      status: 'sent',
+      source: 'agent',
+      tReceived: Date.now(),
+      result: 'Replied to a YouTube comment \u00b7 comment id ' + (id || '(none returned)'),
+    });
+    pushEvent(user.id, rec, true);
+    return store.updateEvent(event.id, {
+      status: 'sent',
+      replyText: text,
+      sentAt: new Date().toISOString(),
+      error: null,
+      result: 'Reply posted on YouTube \u00b7 comment id ' + (id || '(none returned)'),
+    });
+  } catch (err) {
+    const summary = err.youtube ? err.detail || err.message : err.message;
+    console.error('youtube send failed', event.id, summary);
+    return store.updateEvent(event.id, { status: 'error', replyText: text, error: summary });
+  }
+}
+
+function waContactWindow(userId, waId) {
+  let last = null;
+  for (const e of store.data.events) {
+    if (e.userId !== userId || e.platform !== 'whatsapp' || e.type !== 'wa_message') continue;
+    if (String(e.waId) !== String(waId)) continue;
+    if (!last || String(e.receivedAt) > String(last)) last = e.receivedAt;
+  }
+  return last;
+}
+
+async function handleWhatsAppPayload(payload) {
+  const entries = Array.isArray(payload.entry) ? payload.entry : [];
+  for (const entry of entries) {
+    for (const change of entry.changes || []) {
+      const value = change.value || {};
+      const phoneNumberId = value.metadata && value.metadata.phone_number_id;
+      const conn = store.waConnectionByPhoneNumberId(phoneNumberId);
+      const user = conn ? store.getUser(conn.userId) : null;
+      if (!conn || !user) {
+        store.data.meta.unmatchedWa = (store.data.meta.unmatchedWa || 0) + 1;
+        store.save();
+        console.warn('whatsapp webhook for unknown number id', String(phoneNumberId).slice(0, 8));
+        continue;
+      }
+      const contacts = value.contacts || [];
+      for (const msg of value.messages || []) {
+        const sourceId = 'wa:' + msg.id;
+        if (store.findEventBySource(sourceId)) continue;
+        const profile = contacts.find((c) => c.wa_id === msg.from);
+        const name = (profile && profile.profile && profile.profile.name) || msg.from;
+        const text =
+          (msg.text && msg.text.body) ||
+          (msg.button && msg.button.text) ||
+          (msg.interactive && msg.interactive.button_reply && msg.interactive.button_reply.title) ||
+          (msg.image ? '[image]' : '') ||
+          (msg.document ? '[document]' : '') ||
+          (msg.audio ? '[voice note]' : '') ||
+          '';
+        if (!String(text).trim()) continue;
+        const settings = store.settings(user.id);
+        const receivedAt = msg.timestamp ? new Date(Number(msg.timestamp) * 1000).toISOString() : new Date().toISOString();
+        const win = whatsapp.windowState(receivedAt);
+        const event = store.addEvent({
+          userId: user.id,
+          platform: 'whatsapp',
+          type: 'wa_message',
+          sourceId,
+          waId: msg.from,
+          igsid: msg.from,
+          username: name,
+          text: String(text).slice(0, 2000),
+          messageId: msg.id,
+          lastInboundAt: receivedAt,
+          windowOpen: win.open,
+          windowNote: win.note,
+          status: settings.automation ? 'drafting' : 'received',
+          source: 'webhook',
+          tReceived: Date.now(),
+          rawTime: receivedAt,
+        });
+        pushEvent(user.id, event, true);
+        if (settings.automation) draftForEvent(event, user).catch((e) => console.error('draft task failed', e.message));
+      }
+    }
+  }
+}
+
+// YouTube has no push channel for comments or live chat, so it is polled while a
+// dashboard is open. Costs: 1 unit for comments, 5 for a live chat check.
+const YT_POLL_MS = Number(env('YT_POLL_MS', '60000'));
+let ytPollBusy = false;
+
+async function pollYouTubeOnce() {
+  if (ytPollBusy) return;
+  ytPollBusy = true;
+  try {
+    for (const [userId, set] of streams) {
+      if (!set.size) continue;
+      const user = store.getUser(userId);
+      const conn = user ? store.ytConnection(user.id) : null;
+      if (!user || !conn) continue;
+      let access;
+      try {
+        access = await ytAccessToken(conn);
+      } catch (e) {
+        console.error('youtube token refresh failed:', e.message);
+        continue;
+      }
+      const settings = store.settings(user.id);
+      try {
+        const threads = await youtube.commentThreads(access, conn.channelId, { maxResults: 10 });
+        for (const t of threads.items || []) {
+          const top = t.snippet && t.snippet.topLevelComment;
+          if (!top) continue;
+          const sn = top.snippet || {};
+          const sourceId = 'ytc:' + top.id;
+          if (store.findEventBySource(sourceId)) continue;
+          if (sn.authorChannelId && sn.authorChannelId.value === conn.channelId) continue;
+          if (!isFresh(user, conn, sn.publishedAt)) continue;
+          const praise = isPraise(sn.textDisplay);
+          const event = store.addEvent({
+            userId: user.id,
+            platform: 'youtube',
+            type: 'yt_comment',
+            sourceId,
+            commentId: top.id,
+            username: sn.authorDisplayName || 'viewer',
+            text: String(sn.textDisplay || '').slice(0, 2000),
+            videoId: t.snippet && t.snippet.videoId,
+            status: !settings.automation ? 'received' : praise ? 'skipped' : 'drafting',
+            draftNote: praise ? 'Simple praise, left alone.' : null,
+            source: 'youtube-poll',
+            tReceived: Date.now(),
+            rawTime: sn.publishedAt || null,
+          });
+          pushEvent(user.id, event, true);
+          if (settings.automation && !praise) draftForEvent(event, user).catch((e) => console.error('draft task failed', e.message));
+        }
+      } catch (e) {
+        console.error('youtube comment poll failed:', e.detail || e.message);
+      }
+      try {
+        const live = await youtube.activeBroadcasts(access);
+        const b = (live.items || [])[0];
+        const liveChatId = b && b.snippet ? b.snippet.liveChatId : null;
+        if (liveChatId) {
+          if (conn.liveChatId !== liveChatId) store.setYtConnection(Object.assign({ userId: user.id }, conn, { liveChatId }));
+          const page = await youtube.liveChatMessages(access, liveChatId, conn.liveChatPageToken || null);
+          if (page.nextPageToken) store.setYtConnection(Object.assign({ userId: user.id }, conn, { liveChatId, liveChatPageToken: page.nextPageToken }));
+          for (const m of page.items || []) {
+            const sn = m.snippet || {};
+            const author = m.authorDetails || {};
+            const sourceId = 'ytl:' + m.id;
+            if (store.findEventBySource(sourceId)) continue;
+            if (sn.type !== 'textMessageEvent') continue;
+            if (author.isChatOwner || author.isChatModerator) continue;
+            const text = (sn.displayMessage || (sn.textMessageDetails && sn.textMessageDetails.messageText) || '').trim();
+            if (!text) continue;
+            if (author.channelId === conn.channelId) continue;
+            const praise = isPraise(text);
+            const event = store.addEvent({
+              userId: user.id,
+              platform: 'youtube',
+              type: 'yt_live',
+              sourceId,
+              liveChatId,
+              username: author.displayName || 'viewer',
+              text: text.slice(0, 1000),
+              status: !settings.automation ? 'received' : praise ? 'skipped' : 'drafting',
+              draftNote: praise ? 'Simple praise, left alone.' : null,
+              source: 'youtube-poll',
+              tReceived: Date.now(),
+              rawTime: sn.publishedAt || null,
+            });
+            pushEvent(user.id, event, true);
+            if (settings.automation && !praise) draftForEvent(event, user).catch((e) => console.error('draft task failed', e.message));
+          }
+        }
+      } catch (e) {
+        console.error('youtube live chat poll failed:', e.detail || e.message);
+      }
+    }
+  } finally {
+    ytPollBusy = false;
+  }
+}
+
 async function draftForEvent(event, user) {
   const settings = store.settings(user.id);
   const conn = store.connection(user.id);
@@ -259,7 +568,8 @@ async function draftForEvent(event, user) {
       blockedTopics: settings.blockedTopics,
       username: conn ? conn.username : '',
       text: event.text,
-      kind: event.type === 'dm' ? 'dm' : 'comment',
+      kind: event.type === 'dm' ? 'dm' : event.type === 'yt_live' ? 'live' : 'comment',
+      platform: event.platform || 'instagram',
       storyReply: !!(event.storyReply || /reply to your story/i.test(event.text || '')),
     });
     const patch = {
@@ -481,6 +791,10 @@ const server = http.createServer(async (req, res) => {
           notices,
           noticeKind,
           configState: configState(),
+          waConn: store.waConnection(user.id),
+          ytConn: store.ytConnection(user.id),
+          waConfig: waConfigState(),
+          ytConfig: ytConfigState(),
         })
       );
     }
@@ -522,6 +836,204 @@ const server = http.createServer(async (req, res) => {
       const body = parseForm(await readBody(req), req.headers['content-type']);
       store.setKnowledge(user.id, String(body.knowledge || ''));
       return redirect(res, '/dashboard?kind=ok&msg=' + encodeURIComponent('Information saved. New replies use it from now on.'));
+    }
+
+    // ---- whatsapp: Embedded Signup, webhook, disconnect
+    if (p === '/api/whatsapp/connect' && req.method === 'GET') {
+      const user = requireUser(req, res);
+      if (!user) return;
+      const cfg = waConfigState();
+      if (!cfg.ready) {
+        return sendHtml(res, 503, views.errorPage({ title: 'WhatsApp signup is not configured yet', message: cfg.reason }));
+      }
+      return sendHtml(
+        res,
+        200,
+        views.whatsappConnectPage({
+          user,
+          appId: env('META_APP_ID'),
+          configId: env('WHATSAPP_CONFIG_ID'),
+          version: env('GRAPH_VERSION', 'v27.0'),
+        })
+      );
+    }
+
+    if (p === '/api/whatsapp/exchange' && req.method === 'POST') {
+      const user = requireUser(req, res);
+      if (!user) return;
+      let body = {};
+      try {
+        body = JSON.parse((await readBody(req, 256 * 1024)).toString('utf8') || '{}');
+      } catch (e) {
+        return sendJson(res, 400, { ok: false, error: 'Could not read the request.' });
+      }
+      const code = String(body.code || '');
+      const wabaId = String(body.wabaId || '');
+      const phoneNumberId = String(body.phoneNumberId || '');
+      if (!code || !wabaId || !phoneNumberId) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Meta did not return a code, the WhatsApp Business Account and the number. Start the signup again and finish every step.',
+        });
+      }
+      try {
+        const tok = await whatsapp.exchangeCode(code);
+        const token = tok.access_token;
+        if (!token) throw new Error('Meta did not return an access token');
+        let displayPhone = '';
+        let verifiedName = '';
+        try {
+          const nums = await whatsapp.phoneNumbers(wabaId, token);
+          const match =
+            (nums.data || []).find((n) => String(n.id) === phoneNumberId) || (nums.data || [])[0] || null;
+          if (match) {
+            displayPhone = match.display_phone_number || '';
+            verifiedName = match.verified_name || '';
+          }
+        } catch (e) {
+          console.warn('whatsapp phone lookup failed:', e.detail || e.message);
+        }
+        let subscribed = false;
+        let subscribeError = null;
+        try {
+          await whatsapp.subscribeApp(wabaId, token);
+          subscribed = true;
+        } catch (e) {
+          subscribeError = whatsapp.formatError(e.body ? e.body.error : e.detail || e.message);
+        }
+        store.setWaConnection({
+          userId: user.id,
+          platform: 'whatsapp',
+          wabaId,
+          phoneNumberId,
+          displayPhone,
+          verifiedName,
+          tokenEnc: encrypt(token, tokenKey()),
+          tokenLast4: token.slice(-4),
+          subscribed,
+          subscribeError,
+        });
+        return sendJson(res, 200, {
+          ok: true,
+          message:
+            'WhatsApp connected' +
+            (verifiedName ? ' (' + verifiedName + ')' : '') +
+            (subscribed
+              ? '. Messages will arrive here.'
+              : '. The webhook subscription failed, so messages will not arrive yet.'),
+        });
+      } catch (err) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: whatsapp.formatError(err.body ? err.body.error : err.detail || err.message),
+        });
+      }
+    }
+
+    if (p === '/api/whatsapp/webhook') {
+      if (req.method === 'GET') {
+        const mode = url.searchParams.get('hub.mode');
+        const token = url.searchParams.get('hub.verify_token');
+        const challenge = url.searchParams.get('hub.challenge');
+        const expected = env('WHATSAPP_WEBHOOK_VERIFY_TOKEN') || env('INSTAGRAM_WEBHOOK_VERIFY_TOKEN');
+        if (mode === 'subscribe' && expected && token === expected) {
+          console.log('whatsapp webhook verification ok');
+          return send(res, 200, challenge || '', { 'content-type': 'text/plain' });
+        }
+        console.warn('whatsapp webhook verification failed');
+        return send(res, 403, 'verification failed', { 'content-type': 'text/plain' });
+      }
+      if (req.method === 'POST') {
+        const raw = await readBody(req, 2 * 1024 * 1024);
+        const sig = meta.verifySignature(raw, req.headers['x-hub-signature-256']);
+        if (!sig.ok) {
+          console.warn('whatsapp webhook rejected:', sig.reason);
+          return send(res, 401, 'invalid signature', { 'content-type': 'text/plain' });
+        }
+        let payload = {};
+        try {
+          payload = JSON.parse(raw.toString('utf8') || '{}');
+        } catch (e) {
+          return send(res, 400, 'bad json', { 'content-type': 'text/plain' });
+        }
+        send(res, 200, 'EVENT_RECEIVED', { 'content-type': 'text/plain' });
+        handleWhatsAppPayload(payload).catch((e) => console.error('whatsapp webhook processing failed', e.message));
+        return;
+      }
+      return send(res, 405, 'method not allowed');
+    }
+
+    if (p === '/api/whatsapp/disconnect' && req.method === 'POST') {
+      const user = requireUser(req, res);
+      if (!user) return;
+      const conn = store.waConnection(user.id);
+      if (conn) {
+        const token = connToken(conn);
+        if (token) {
+          try {
+            await whatsapp.unsubscribeApp(conn.wabaId, token);
+          } catch (e) {
+            console.warn('whatsapp unsubscribe failed:', e.detail || e.message);
+          }
+        }
+        store.clearWaConnection(user.id);
+      }
+      return redirect(res, '/dashboard?kind=ok&msg=' + encodeURIComponent('WhatsApp disconnected and the token deleted.'));
+    }
+
+    // ---- youtube connect / callback / disconnect
+    if (p === '/api/youtube/connect' && req.method === 'GET') {
+      const user = requireUser(req, res);
+      if (!user) return;
+      const cfg = ytConfigState();
+      if (!cfg.ready) {
+        return sendHtml(res, 503, views.errorPage({ title: 'YouTube is not configured yet', message: cfg.reason }));
+      }
+      const state = newState(user.id);
+      return redirect(res, youtube.authUrl(state));
+    }
+
+    if (p === '/api/youtube/callback' && req.method === 'GET') {
+      const state = url.searchParams.get('state');
+      const st = state ? oauthStates.get(state) : null;
+      const user = st ? store.getUser(st.userId) : currentUser(req);
+      if (state && oauthStates.has(state)) oauthStates.delete(state);
+      if (!user) return sendHtml(res, 400, views.errorPage({ title: 'The YouTube sign-in could not be matched to your account', message: 'The sign-in link expired or belongs to another session. Start again from the dashboard.' }));
+      const err = url.searchParams.get('error');
+      if (err) {
+        return sendHtml(res, 400, views.errorPage({ title: 'YouTube sign-in was not completed', message: 'Google returned an error instead of a code, so nothing was connected.', details: err }));
+      }
+      const code = url.searchParams.get('code');
+      if (!code) return sendHtml(res, 400, views.errorPage({ title: 'YouTube sign-in was not completed', message: 'Google did not return a code.' }));
+      try {
+        const tok = await youtube.exchangeCode(code);
+        if (!tok.refresh_token) {
+          return sendHtml(res, 400, views.errorPage({ title: 'Google did not send a refresh token', message: 'Remove this app from your Google account permissions and connect again so Google issues a fresh refresh token.' }));
+        }
+        const info = await youtube.channel(tok.access_token);
+        if (!info) {
+          return sendHtml(res, 400, views.errorPage({ title: 'That Google account has no YouTube channel', message: 'Sign in with the account that owns the channel you want to answer comments for.' }));
+        }
+        store.setYtConnection({
+          userId: user.id,
+          platform: 'youtube',
+          channelId: info.channelId,
+          title: info.title,
+          handle: info.handle,
+          refreshEnc: encrypt(tok.refresh_token, tokenKey()),
+          scope: tok.scope || youtube.SCOPE,
+        });
+        return redirect(res, '/dashboard?kind=ok&msg=' + encodeURIComponent('YouTube connected: ' + info.title));
+      } catch (e) {
+        return sendHtml(res, 400, views.errorPage({ title: 'YouTube connection failed', message: 'Google refused the exchange, so nothing was connected.', details: e.detail || e.message }));
+      }
+    }
+
+    if (p === '/api/youtube/disconnect' && req.method === 'POST') {
+      const user = requireUser(req, res);
+      if (!user) return;
+      store.clearYtConnection(user.id);
+      return redirect(res, '/dashboard?kind=ok&msg=' + encodeURIComponent('YouTube disconnected and the refresh token deleted.'));
     }
 
     // ---- instagram connect / callback / disconnect
@@ -675,6 +1187,9 @@ const server = http.createServer(async (req, res) => {
         return redirect(res, '/dashboard?kind=bad&msg=' + encodeURIComponent('The reply box was empty, so nothing was sent.'));
       }
       if (action === 'private') {
+        if ((event.platform || 'instagram') !== 'instagram') {
+          return redirect(res, '/dashboard?kind=bad&msg=' + encodeURIComponent('A private reply only exists on Instagram.'));
+        }
         const conn = store.connection(user.id);
         if (!conn) return redirect(res, '/dashboard?kind=bad&msg=' + encodeURIComponent('No Instagram account is connected.'));
         const token = connToken(conn);
@@ -956,6 +1471,7 @@ async function pollOnce() {
 }
 
 setInterval(pollOnce, POLL_MS).unref();
+setInterval(pollYouTubeOnce, YT_POLL_MS).unref();
 
 server.listen(PORT, HOST, () => {
   console.log('ReplyLive listening on http://' + HOST + ':' + PORT);

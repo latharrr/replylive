@@ -1,20 +1,18 @@
 # ReplyLive
 
-Instagram automation for a creator's own professional account. It picks up comments and direct messages, drafts a reply with Claude using the creator's own knowledge notes, and posts the reply once the creator approves it, or on its own when automation is switched on.
+Instagram, WhatsApp and YouTube replies for a creator's own accounts. It picks up comments, direct messages, live chat messages and video comments, drafts a reply with Claude using the creator's own knowledge notes, and posts it once the creator approves, or on its own when automation is switched on.
 
-This is the app running at app.143.lat, built to demonstrate the Instagram API with Unified Login for Meta App Review.
+This is the app running at app.143.lat, built to demonstrate the Instagram API with Unified Login, WhatsApp Embedded Signup and the YouTube Data API for Meta App Review.
 
 ## What it does
 
 - Email sign-in, one dashboard per account.
-- Connect Instagram through Meta's unified login, asking for `instagram_basic`, `instagram_manage_comments` and `instagram_manage_messages`.
-- The authorization code is exchanged for an access token on the server. The token is encrypted at rest and never reaches the browser.
-- Webhook endpoint for `comments`, `live_comments` and `messages`, with `X-Hub-Signature-256` verified against the app secret before any payload is read.
-- A polling bridge that reads comments and conversations from the Graph API every few seconds, so the dashboard stays current even when webhook delivery is not available.
+- **Instagram**: connect through Meta's unified login with `instagram_basic`, `instagram_manage_comments` and `instagram_manage_messages`. Comments, live comments and DMs arrive by webhook, with `X-Hub-Signature-256` verified before any payload is read. Public reply, private reply, and DM replies inside Instagram's 24 hour window.
+- **WhatsApp**: connect a WhatsApp Business number with Meta Embedded Signup (JavaScript SDK, `config_id`, code exchanged on the server). Inbound messages arrive by webhook, and replies go out through the Cloud API. The 24 hour reply window is computed per contact and shown on the item, so a closed window is refused before it reaches Meta.
+- **YouTube**: connect a channel with Google OAuth (`youtube.force-ssl`), read comments on the channel's videos and messages in an active live chat, and reply through `comments.insert` or `liveChatMessages.insert`.
 - Reply drafts in Hindi, Hinglish or English, grounded in a creator knowledge box. Approve, edit or reject each draft. Nothing is posted without an explicit action.
-- Private reply to a comment, and replies inside Instagram's 24 hour messaging window.
-- Activity log that keeps Meta's exact error text next to a plain-language explanation of what went wrong.
-- Disconnect deletes the stored token, removes the webhook subscription and turns automation off.
+- Every access token, refresh token and code stays on the server, encrypted at rest with AES-256-GCM. Nothing secret reaches the browser.
+- Activity log that keeps the platform's exact error text next to a plain-language explanation.
 - Honest states throughout: a failed API call is shown as failed, and nothing is simulated.
 
 ## How it runs
@@ -24,7 +22,7 @@ One Node process, no dependencies, Node 18 or newer (it uses the built-in `fetch
     cp .env.example .env      # fill in the values
     node server.js            # or: pm2 start server.js --name replylive
 
-It listens on `127.0.0.1:8099` by default. In production nginx terminates TLS and proxies to it, with `proxy_buffering off` on `/api/stream` so dashboard updates arrive as they happen. The webhook path has to be reachable over HTTPS with a valid certificate, because Meta will not deliver to a self-signed endpoint.
+It listens on `127.0.0.1:8099` by default. In production nginx terminates TLS and proxies to it, with `proxy_buffering off` on `/api/stream` so dashboard updates arrive as they happen. The webhook paths have to be reachable over HTTPS with a valid certificate, because Meta will not deliver to a self-signed endpoint.
 
 ## Endpoints
 
@@ -39,12 +37,21 @@ It listens on `127.0.0.1:8099` by default. In production nginx terminates TLS an
 | GET | `/api/instagram/callback` | OAuth redirect, exchanges the code for a token |
 | POST | `/api/instagram/disconnect` | Delete the token and stop automation |
 | GET, POST | `/api/instagram/webhook` | Verification challenge, then event notifications |
+| GET | `/api/whatsapp/connect` | Embedded Signup page |
+| POST | `/api/whatsapp/exchange` | Exchange the signup code, subscribe the WABA |
+| POST | `/api/whatsapp/disconnect` | Delete the token and unsubscribe |
+| GET, POST | `/api/whatsapp/webhook` | Verification challenge, then message notifications |
+| GET | `/api/youtube/connect` | Start Google OAuth |
+| GET | `/api/youtube/callback` | OAuth redirect, stores the refresh token |
+| POST | `/api/youtube/disconnect` | Delete the refresh token |
 | POST | `/api/knowledge` | Save the creator knowledge box |
 | POST | `/api/settings` | Automation and approval-first switches |
 | POST | `/api/event/:id/action` | `approve`, `private`, `edit` or `reject` one activity item |
 
+## Quota
+
+YouTube's default daily quota is 10,000 units per project. A comment thread read costs 1 unit, a comment reply 50, a live chat read 5 and a live chat message 20. Live chat is polled about once a minute while a dashboard is open, so a full day of polling costs roughly 7,200 units, which leaves little room for replies. Raise the quota in Google Cloud, or poll less often with `YT_POLL_MS`, before using this on a long stream.
+
 ## Configuration
 
-Every value comes from the environment; see `.env.example`. The app refuses to start without the Meta app id, app secret, configuration id, redirect URI, webhook verify token and token encryption key.
-
-`.env` and the `data` directory are ignored by git. No credentials, tokens or account data belong in this repository.
+Every value comes from the environment; see `.env.example`. `.env` and the `data` directory are ignored by git. No credentials, tokens or account data belong in this repository.
