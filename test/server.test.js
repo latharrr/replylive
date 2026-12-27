@@ -1,0 +1,205 @@
+'use strict';
+// The real server, with the AI, Meta and Google stubbed.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { spawn } = require('node:child_process');
+const { encrypt } = require('../lib/crypto');
+const ai = require('../lib/ai');
+const { isPraise } = require('../lib/activity');
+const R = require('../public/app/rules');
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const KEY = 'test-key';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'replylive-'));
+const SENT = path.join(dir, 'sent.log');
+const PORT = 20000 + (process.pid % 20000);
+const base = 'http://127.0.0.1:' + PORT;
+const ago = (ms) => new Date(Date.now() - ms).toISOString();
+let child;
+let out = '';
+
+const seed = {
+  users: [{ id: 'usr_a', email: 'a@example.com' }, { id: 'usr_b', email: 'b@example.com' }],
+  settings: { usr_a: { automation: true, approvalFirst: true, blockedTopics: ['Refunds'] } }, // no channels key, as older versions wrote it
+  knowledge: { usr_a: 'About: videos\n\n## Prices\nHoodie: \u20b91,299' },
+  connections: [{ userId: 'usr_a', igUserId: 'ig1', username: 'maker', tokenEnc: encrypt('t', KEY), connectedAt: ago(1e6) }],
+  waConnections: [{ userId: 'usr_a', phoneNumberId: 'pn1', tokenEnc: encrypt('t', KEY), connectedAt: ago(1e6) }],
+  ytConnections: [{ userId: 'usr_a', channelId: 'me', title: 'Maker', refreshEnc: encrypt('r', KEY), connectedAt: ago(1e6) }],
+  events: [
+    { id: 'evt_o1', userId: 'usr_a', type: 'comment', sourceId: 'x1', commentId: 'x1', username: 'old', text: 'hoodie?', status: 'draft', draft: 'Old draft', replyText: 'Old draft', receivedAt: ago(5000) },
+    { id: 'evt_o2', userId: 'usr_a', type: 'dm', igsid: '9', sourceId: 'x2', username: 'old', text: 'hoodie?', status: 'error', replyText: 'Tried', error: 'code=190', receivedAt: ago(5000) },
+    { id: 'evt_o3', userId: 'usr_a', type: 'comment', sourceId: 'x3', username: 'old', text: 'hoodie?', status: 'sending', holdUntil: null, sentText: 'Half', receivedAt: ago(5000) },
+    { id: 'evt_o4', userId: 'usr_a', type: 'outbound_dm', sourceId: 'x4', username: 'old', text: 'hi', status: 'sent', receivedAt: ago(5000) },
+  ],
+};
+
+async function client(email) {
+  const r = await fetch(base + '/signin', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ email }) });
+  const cookie = r.headers.get('set-cookie').split(';')[0];
+  const post = async (p, body) => (await fetch(base + p, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
+  const load = async () => (await fetch(base + '/api/app', { headers: { cookie } })).json();
+  const find = async (ok) => {
+    for (let i = 0; i < 60; i++) { const hit = (await load()).items.find(ok); if (hit) return hit; await wait(50); }
+    throw new Error('item never arrived. ' + JSON.stringify((await load()).items.map((x) => [x.name, x.text, x.status])) + out.slice(-600));
+  };
+  const seen = [];
+  const listen = async () => {
+    const abort = new AbortController();
+    const res = await fetch(base + '/api/stream', { headers: { cookie }, signal: abort.signal });
+    (async () => { const d = new TextDecoder(); let b = ''; try { for await (const c of res.body) { b += d.decode(c, { stream: true }); const parts = b.split('\n\n'); b = parts.pop(); parts.filter((x) => x.startsWith('data:')).forEach((x) => seen.push(JSON.parse(x.slice(5)))); } } catch (e) { /* closed */ } })();
+    return () => abort.abort();
+  };
+  return { cookie, post, load, find, listen, seen, act: (id, name, p) => post('/api/app/item/' + id, Object.assign({ name }, p)) };
+}
+async function hook(channel, payload) {
+  const raw = JSON.stringify(payload);
+  const sig = 'sha256=' + crypto.createHmac('sha256', 'secret').update(raw).digest('hex');
+  const r = await fetch(base + '/api/' + channel + '/webhook', { method: 'POST', headers: { 'x-hub-signature-256': sig }, body: raw });
+  assert.equal(r.status, 200);
+}
+const comment = (id, text) => hook('instagram', { entry: [{ id: 'ig1', changes: [{ field: 'comments', value: { id, text, from: { id: 'f' + id, username: 'viewer' + id }, media: { id: 'm1' } } }] }] });
+const sent = () => (fs.existsSync(SENT) ? fs.readFileSync(SENT, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+
+test.before(async () => {
+  fs.writeFileSync(path.join(dir, 'replylive.json'), JSON.stringify(seed));
+  child = spawn(process.execPath, ['-r', path.join(__dirname, 'support/stub-fetch.js'), 'server.js'], {
+    cwd: path.join(__dirname, '..'),
+    env: { PATH: process.env.PATH, PORT, DATA_DIR: dir, SENT_LOG: SENT, TOKEN_ENCRYPTION_KEY: KEY, META_APP_SECRET: 'secret', META_APP_ID: '1', ANTHROPIC_API_KEY: 'k', POLL_MS: '300', YT_POLL_MS: '1500', GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', YOUTUBE_CLIENT_ID: 'x', YOUTUBE_CLIENT_SECRET: 'x' },
+  });
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { out += d; });
+  for (let i = 0; i < 100; i++) { try { if ((await fetch(base + '/healthz')).ok) return; } catch (e) { /* starting */ } await wait(50); }
+  throw new Error('server did not start\n' + out);
+});
+test.after(() => { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+test('signed out calls get 401, and nobody can touch another account', async () => {
+  assert.equal((await fetch(base + '/api/app')).status, 401);
+  assert.equal((await fetch(base + '/api/app/item/evt_o1', { method: 'POST' })).status, 401);
+  const b = await client('b@example.com');
+  assert.equal((await b.load()).items.length, 0);
+  assert.equal((await b.act('evt_o1', 'approve', { text: 'stolen' })).ok, false);
+});
+
+test('messages from the old version are carried over, and half sent ones say so', async () => {
+  const a = await client('a@example.com');
+  const items = Object.fromEntries((await a.load()).items.map((i) => [i.id, i]));
+  assert.equal(items.evt_o1.status, 'ready');
+  assert.equal(items.evt_o1.draft, 'Old draft');
+  assert.equal(items.evt_o2.status, 'failed');
+  assert.equal(items.evt_o2.draft, 'Tried');
+  assert.match(items.evt_o2.reason, /connect Instagram again/i);
+  assert.equal(items.evt_o3.status, 'failed');
+  assert.match(items.evt_o3.reason, /restarted/);
+  assert.equal(items.evt_o4, undefined);
+});
+
+test('a comment is drafted with real sources, undone, then sent once', async () => {
+  const a = await client('a@example.com');
+  await comment('1', 'hoodie kitne ka hai');
+  await comment('1', 'hoodie kitne ka hai');
+  const it = await a.find((i) => i.name === 'viewer1' && i.status === 'ready');
+  assert.equal(it.where, 'Reel: Winter hoodie drop');
+  assert.equal(it.draft, 'Hoodie \u20b91,299 ka hai.');
+  assert.deepEqual(it.sources, [{ section: 'Prices', line: 'Hoodie: \u20b91,299', words: 'Hoodie \u20b91,299' }]);
+  assert.ok((await a.act(it.id, 'approve', { text: 'Pehla' })).ok);
+  assert.ok((await a.act(it.id, 'undo')).ok);
+  assert.equal(sent().filter((s) => s.body.message === 'Pehla').length, 0);
+  assert.ok((await a.act(it.id, 'approve', { text: 'Final' })).ok);
+  assert.equal((await a.act(it.id, 'approve', { text: 'Final' })).ok, false);
+  await wait(5200);
+  assert.equal((await a.find((i) => i.id === it.id)).status, 'sent');
+  assert.deepEqual(sent().filter((s) => /\/1\/replies$/.test(s.to)).map((s) => s.body.message), ['Final']);
+});
+
+test('a blocked topic never reaches the browser with a draft', async () => {
+  const a = await client('a@example.com');
+  const stop = await a.listen();
+  await comment('2', 'refund kab aayega');
+  await comment('3', 'mujhe amount wapas chahiye');
+  for (const n of ['viewer2', 'viewer3']) assert.equal((await a.find((i) => i.name === n && i.status === 'blocked')).topic, 'Refunds');
+  await wait(100);
+  stop();
+  const shown = a.seen.filter((m) => m.kind === 'item' && /viewer[23]/.test(m.item.name));
+  assert.ok(shown.length >= 2);
+  assert.ok(shown.every((m) => !m.item.draft), JSON.stringify(shown));
+});
+
+test('live questions group only when they ask the same thing, and one reply is posted', async () => {
+  const a = await client('a@example.com');
+  const stop = await a.listen();
+  const g = await a.find((i) => i.kind === 'live' && i.people && i.status === 'ready');
+  const all = (await a.load()).items.filter((i) => i.kind === 'live');
+  assert.deepEqual(g.people.map((p) => p.name).sort(), ['Aman', 'Ritika']);
+  assert.ok(all.some((i) => i.name === 'Joel'));
+  assert.ok(!all.some((i) => i.name === 'Old'));
+  assert.equal((await a.load()).state.live.title, 'Editing your clips');
+  assert.equal((await a.find((i) => i.name === 'Bikash')).where, 'Video: Colour in 10 minutes');
+  await a.act(g.id, 'approve', { text: g.draft });
+  await wait(5300);
+  stop();
+  assert.equal(sent().filter((s) => /liveChat/.test(s.to)).length, 1);
+});
+
+test('switches, private replies, WhatsApp and expired logins', async () => {
+  const a = await client('a@example.com');
+  assert.equal((await a.post('/api/app/settings', { blockedTopics: ['x'.repeat(61)] })).ok, false);
+  await a.post('/api/app/settings', { approvalFirst: false, automation: 'yes', junk: 1 });
+  await hook('whatsapp', { entry: [{ changes: [{ value: { metadata: { phone_number_id: 'pn1' }, contacts: [{ wa_id: '91', profile: { name: 'Joseph' } }], messages: [{ id: 'w1', from: '91', timestamp: String(Math.floor(Date.now() / 1000)), text: { body: 'hoodie price' } }] } }] }] });
+  const w = await a.find((i) => i.name === 'Joseph' && i.status === 'sending');
+  assert.equal(w.auto, true);
+  await a.post('/api/app/settings', { automation: false });
+  assert.equal((await a.find((i) => i.id === w.id)).status, 'ready');
+  assert.deepEqual((await a.load()).state.settings, { automation: false, approvalFirst: false, blockedTopics: ['Refunds'], channels: {} });
+
+  await comment('4', 'hoodie size?');
+  const c = await a.find((i) => i.name === 'viewer4');
+  assert.equal(c.status, 'new');
+  assert.ok((await a.act(c.id, 'private', { text: 'In your DM' })).ok);
+  assert.ok((await a.act('evt_o1', 'approve', { text: 'EXPIRED' })).ok);
+  await wait(5300);
+  assert.deepEqual(sent().filter((s) => s.body.recipient && s.body.recipient.comment_id).map((s) => s.body.message.text), ['In your DM']);
+  const bad = await a.find((i) => i.id === 'evt_o1');
+  assert.equal(bad.status, 'failed');
+  assert.equal(bad.draft, 'EXPIRED');
+  assert.equal((await a.load()).state.channels.instagram.problem, 'Login expired');
+  assert.equal(sent().filter((s) => s.body.text && s.body.to === '91').length, 0);
+
+  const r = await a.post('/api/whatsapp/disconnect');
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.equal((await a.load()).state.channels.whatsapp.connected, false);
+});
+
+test('the information box saves, and a question can be tried', async () => {
+  const b = await client('b@example.com');
+  assert.equal((await b.load()).state.onboarded, false);
+  assert.ok((await b.post('/api/app/info', { sections: [{ title: 'Prices', text: 'Hoodie: \u20b91,299' }] })).ok);
+  assert.equal((await b.load()).state.info.find((s) => s.title === 'Prices').text, 'Hoodie: \u20b91,299');
+  const t = await b.post('/api/app/try', { question: 'hoodie price?' });
+  assert.equal(t.status, 'ready');
+  assert.equal(t.sources.length, 1);
+  assert.equal((await b.post('/api/app/info', { sections: [{ title: 'Prices', text: 'x'.repeat(20001) }] })).ok, false);
+  await b.post('/api/app/done');
+  assert.equal((await b.load()).state.onboarded, true);
+  for (const p of ['/dashboard', '/api/whatsapp/connect', '/signin?error=bad%3Cb%3E']) {
+    const html = await (await fetch(base + p, { headers: p.startsWith('/signin') ? {} : { cookie: b.cookie } })).text();
+    assert.match(html, /<html/, p);
+    assert.ok(!html.includes('bad<b>'));
+  }
+});
+
+test('half written model output never leaks, and praise is recognised', () => {
+  assert.equal(ai.partialReply('{"topic": "Refunds", "grounded": true, "reply": "Sure'), '');
+  assert.equal(ai.partialReply('{"topic": null, "grounded": false, "reply": "Sure'), '');
+  assert.equal(ai.partialReply('{"topic": null, "grounded": true, "section": "", "reply": "Say \\"hi\\" \\u20'), 'Say "hi" ');
+  assert.throws(() => ai.parseDraft('{"topic": null, "reply": "cut o', { info: '' }));
+  assert.ok(isPraise('Bahut badhiya bhai \ud83d\udd25'));
+  assert.ok(!isPraise('123'));
+  assert.ok(!isPraise('nice, price?'));
+  assert.notEqual(R.liveKey('hoodie price?'), R.liveKey('course price?'));
+  assert.deepEqual(R.joinSources('A b c', [{ line: 'x', words: 'A' }, { line: 'x', words: 'b' }]), [{ line: 'x', words: 'A b' }]);
+});

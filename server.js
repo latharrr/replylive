@@ -14,6 +14,9 @@ const whatsapp = require('./lib/whatsapp');
 const youtube = require('./lib/youtube');
 const ai = require('./lib/ai');
 const views = require('./lib/views');
+const R = require('./public/app/rules');
+const Flow = require('./public/app/flow');
+const { Activity } = require('./lib/activity');
 
 const PORT = Number(env('PORT', '8099'));
 const HOST = env('HOST', '127.0.0.1');
@@ -75,7 +78,7 @@ const streams = new Map(); // userId -> Set(res)
 function push(userId, payload) {
   const set = streams.get(userId);
   if (!set || !set.size) return false;
-  const data = 'data: ' + JSON.stringify(payload) + '\n\n';
+  const data = 'data: ' + JSON.stringify(Object.assign({ now: Date.now() }, payload)) + '\n\n';
   for (const res of set) {
     try {
       res.write(data);
@@ -84,21 +87,6 @@ function push(userId, payload) {
     }
   }
   return true;
-}
-
-// Push one rendered activity card. Records tShown the first time a client actually got it.
-function pushEvent(userId, event, isNew) {
-  const html = views.eventCard(event);
-  const ok = push(userId, { kind: isNew ? 'new' : 'update', id: event.id, html, counts: store.countsFor(userId) });
-  if (ok && !event.tShown) {
-    store.updateEvent(event.id, { tShown: Date.now() });
-  }
-  return ok;
-}
-
-function hasLiveClient(userId) {
-  const set = streams.get(userId);
-  return !!(set && set.size);
 }
 
 // ---------------------------------------------------------------- http helpers
@@ -215,198 +203,158 @@ function connToken(conn) {
   return decrypt(conn.tokenEnc, tokenKey());
 }
 
+// For disconnecting, where an unreadable token must not get in the way.
+function readToken(conn) {
+  try {
+    return connToken(conn);
+  } catch (e) {
+    return null;
+  }
+}
+
 function connectionForIgId(igId) {
   return (
     store.data.connections.find((c) => !c.disconnectedAt && String(c.igUserId) === String(igId)) || null
   );
 }
 
-async function sendApprovedReply(event, user, text) {
-  const platform = event.platform || 'instagram';
-  if (platform === 'whatsapp') return sendWhatsAppReply(event, user, text);
-  if (platform === 'youtube') return sendYouTubeReply(event, user, text);
-  const conn = store.connection(user.id);
-  if (!conn) return store.updateEvent(event.id, { status: 'error', error: 'no connected Instagram account' });
-  const token = connToken(conn);
-  if (!token) return store.updateEvent(event.id, { status: 'error', error: 'stored token could not be read' });
+const connectionOf = (userId, channel) =>
+  channel === 'whatsapp' ? store.waConnection(userId) : channel === 'youtube' ? store.ytConnection(userId) : store.connection(userId);
+
+const activity = new Activity({
+  store,
+  push,
+  draft: ai.draft,
+  deliver,
+  owner: (userId, channel) => {
+    const c = connectionOf(userId, channel);
+    return c ? c.username || c.verifiedName || c.title || '' : '';
+  },
+});
+
+// ---------------------------------------------------------------- what the dashboard is told
+function channelsFor(userId) {
+  const config = { instagram: configState, whatsapp: waConfigState, youtube: ytConfigState };
+  return Object.fromEntries(
+    R.CHANNELS.map((channel) => {
+      const c = connectionOf(userId, channel);
+      const name = c && (channel === 'instagram' ? c.username && '@' + c.username : channel === 'whatsapp' ? c.displayPhone || c.verifiedName : c.title);
+      return [channel, { connected: !!c, available: config[channel]().ready, name: name || '', problem: (c && c.problem) || null }];
+    })
+  );
+}
+
+function settingsFor(userId) {
+  const s = store.settings(userId);
+  return { automation: s.automation, approvalFirst: s.approvalFirst, blockedTopics: s.blockedTopics, channels: Object.assign({}, s.channels) };
+}
+
+function liveFor(userId) {
+  const c = store.ytConnection(userId);
+  return c && c.live && Date.now() - c.liveSeen < 3 * YT_POLL_MS ? c.live : null;
+}
+
+function snapshot(user) {
+  const channels = channelsFor(user.id);
+  return {
+    user: { email: user.email },
+    onboarded: !!user.onboarded || R.CHANNELS.some((c) => channels[c].connected),
+    channels,
+    settings: settingsFor(user.id),
+    info: R.parseInfo(store.knowledge(user.id)),
+    live: liveFor(user.id),
+  };
+}
+
+const LOGIN_GONE = /code=190\b|invalid_grant|refresh token could not/i;
+function setProblem(userId, channel, problem) {
+  const c = connectionOf(userId, channel);
+  if (!c || (c.problem || null) === problem) return;
+  if (!problem && c.problem !== 'Login expired') return; // a working login does not fix a missing subscription
+  c.problem = problem;
+  store.save();
+  push(userId, { kind: 'channels', value: channelsFor(userId) });
+}
+
+// Sends one reply. Returns a line for the record, or throws with what the platform said.
+async function deliver(user, event, text) {
+  const channel = event.platform || 'instagram';
   try {
-    if (event.type === 'dm') {
-      const body = await meta.sendMessage(conn.igUserId, event.igsid, text, token);
-      const mid = body.message_id || body.id || null;
-      const sentRecord = store.addEvent({
-        userId: user.id,
-        type: 'outbound_dm',
-        sourceId: 'out:' + (mid || Date.now()),
-        igsid: event.igsid,
-        username: event.username || event.igsid,
-        text,
-        messageId: mid,
-        status: 'sent',
-        source: 'agent',
-        tReceived: Date.now(),
-        result: 'DM sent to @' + (event.username || event.igsid) + ' · message_id ' + (mid || '(none returned)'),
-      });
-      pushEvent(user.id, sentRecord, true);
-      return store.updateEvent(event.id, {
-        status: 'sent',
-        replyText: text,
-        sentAt: new Date().toISOString(),
-        error: null,
-        result: 'Replied in DM · message_id ' + (mid || '(none returned)'),
-      });
-    }
-    const body = await meta.replyToComment(event.commentId, text, token);
-    return store.updateEvent(event.id, {
-      status: 'sent',
-      replyText: text,
-      sentAt: new Date().toISOString(),
-      error: null,
-      result: 'Public reply posted · comment id ' + (body.id || '(none returned)'),
-    });
+    const conn = connectionOf(user.id, channel);
+    if (!conn) throw new Error('no connected account for this channel');
+    const result = await (channel === 'whatsapp' ? sendWhatsApp : channel === 'youtube' ? sendYouTube : sendInstagram)(conn, event, text);
+    setProblem(user.id, channel, null);
+    return result;
   } catch (err) {
-    const summary = meta.errorSummary(err);
-    console.error('send failed', event.id, summary);
-    return store.updateEvent(event.id, {
-      status: 'error',
-      replyText: text,
-      error: summary,
-    });
+    const said = channel === 'instagram' ? meta.errorSummary(err) : channel === 'whatsapp' ? whatsapp.formatError(err.body ? err.body.error : err.detail || err.message) : err.detail || err.message;
+    if (LOGIN_GONE.test(said)) setProblem(user.id, channel, 'Login expired');
+    throw new Error(said);
   }
 }
 
-async function sendWhatsAppReply(event, user, text) {
-  const conn = store.waConnection(user.id);
-  if (!conn) return store.updateEvent(event.id, { status: 'error', error: 'no connected WhatsApp number' });
+async function sendInstagram(conn, event, text) {
+  const token = connToken(conn);
+  if (!token) throw new Error('the stored token could not be read');
+  if (event.type === 'dm') {
+    const body = await meta.sendMessage(conn.igUserId, event.igsid, text, token);
+    return 'Replied in DM, message id ' + (body.message_id || body.id || 'not returned');
+  }
+  if (event.viaDm) {
+    if (Date.now() - activity.item(event).at > 7 * 24 * 60 * 60 * 1000) throw new Error('private reply window closed');
+    const body = await meta.sendPrivateReply(conn.igUserId, event.commentId, text, token);
+    return 'Private reply sent, message id ' + (body.message_id || 'not returned');
+  }
+  const body = await meta.replyToComment(event.commentId, text, token);
+  return 'Public reply posted, comment id ' + (body.id || 'not returned');
+}
+
+async function sendWhatsApp(conn, event, text) {
   const token = connToken(conn);
   if (!token) {
-    return store.updateEvent(event.id, {
-      status: 'error',
-      error: conn.test
-        ? "Meta's test number has no access token on this server yet. Connect it with Embedded Signup, or paste the temporary token from WhatsApp, API setup, into the server, and the reply will send."
-        : 'the stored WhatsApp token could not be read',
-    });
+    throw new Error(
+      conn.test
+        ? "Meta's test number has no access token on this server yet. Connect it with Embedded Signup, or paste the temporary token from WhatsApp, API setup, into the server."
+        : 'the stored token could not be read'
+    );
   }
-  const win = whatsapp.windowState(event.lastInboundAt || event.receivedAt);
-  if (!win.open) {
-    console.warn('whatsapp send refused locally: window closed for', event.id);
-    return store.updateEvent(event.id, {
-      status: 'error',
-      replyText: text,
-      windowOpen: false,
-      windowNote: win.note,
-      error: 'WhatsApp only allows a free-form reply inside the 24 hour window. ' + win.note,
-    });
-  }
-  try {
-    const body = await whatsapp.sendText(conn.phoneNumberId, token, event.waId || event.igsid, text);
-    const mid = body.messages && body.messages[0] ? body.messages[0].id : null;
-    const rec = store.addEvent({
-      userId: user.id,
-      platform: 'whatsapp',
-      type: 'outbound_wa',
-      sourceId: 'out:' + (mid || Date.now()),
-      waId: event.waId || event.igsid,
-      username: event.username || event.waId || 'contact',
-      text,
-      messageId: mid,
-      status: 'sent',
-      source: 'agent',
-      tReceived: Date.now(),
-      result: 'WhatsApp reply sent to ' + (event.username || event.waId) + ' \u00b7 message id ' + (mid || '(none returned)'),
-    });
-    pushEvent(user.id, rec, true);
-    return store.updateEvent(event.id, {
-      status: 'sent',
-      replyText: text,
-      sentAt: new Date().toISOString(),
-      error: null,
-      windowOpen: true,
-      windowNote: win.note,
-      result: 'WhatsApp reply sent \u00b7 message id ' + (mid || '(none returned)'),
-    });
-  } catch (err) {
-    const summary = whatsapp.formatError(err.body ? err.body.error : err.detail || err.message);
-    console.error('whatsapp send failed', event.id, summary);
-    return store.updateEvent(event.id, { status: 'error', replyText: text, error: summary });
-  }
+  const win = whatsapp.windowState(new Date(activity.item(event).windowAt).toISOString());
+  if (!win.open) throw new Error('WhatsApp only allows a free-form reply inside the 24 hour window. ' + win.note);
+  const body = await whatsapp.sendText(conn.phoneNumberId, token, event.waId || event.igsid, text);
+  return 'WhatsApp reply sent, message id ' + ((body.messages && body.messages[0] && body.messages[0].id) || 'not returned');
 }
 
 async function ytAccessToken(conn) {
-  if (!conn || !conn.refreshEnc) throw new Error('the stored YouTube refresh token could not be read');
-  const refresh = decrypt(conn.refreshEnc, tokenKey());
-  const out = await youtube.refreshAccessToken(refresh);
+  if (!conn || !conn.refreshEnc) throw new Error('the stored refresh token could not be read');
+  const out = await youtube.refreshAccessToken(decrypt(conn.refreshEnc, tokenKey()));
   return out.access_token;
 }
 
-async function sendYouTubeReply(event, user, text) {
-  const conn = store.ytConnection(user.id);
-  if (!conn) return store.updateEvent(event.id, { status: 'error', error: 'no connected YouTube channel' });
-  try {
-    const access = await ytAccessToken(conn);
-    if (event.type === 'yt_live') {
-      const body = await youtube.sendLiveChat(access, event.liveChatId, text);
-      const id = body.id || null;
-      const rec = store.addEvent({
-        userId: user.id,
-        platform: 'youtube',
-        type: 'outbound_yt',
-        sourceId: 'out:' + (id || Date.now()),
-        username: event.username || 'viewer',
-        text,
-        messageId: id,
-        status: 'sent',
-        source: 'agent',
-        tReceived: Date.now(),
-        result: 'Posted in the YouTube live chat \u00b7 id ' + (id || '(none returned)'),
-      });
-      pushEvent(user.id, rec, true);
-      return store.updateEvent(event.id, {
-        status: 'sent',
-        replyText: text,
-        sentAt: new Date().toISOString(),
-        error: null,
-        result: 'Posted in the live chat \u00b7 id ' + (id || '(none returned)'),
-      });
-    }
-    const body = await youtube.replyToComment(access, event.commentId, text);
-    const id = body.id || null;
-    const rec = store.addEvent({
-      userId: user.id,
-      platform: 'youtube',
-      type: 'outbound_yt',
-      sourceId: 'out:' + (id || Date.now()),
-      username: event.username || 'viewer',
-      text,
-      messageId: id,
-      status: 'sent',
-      source: 'agent',
-      tReceived: Date.now(),
-      result: 'Replied to a YouTube comment \u00b7 comment id ' + (id || '(none returned)'),
-    });
-    pushEvent(user.id, rec, true);
-    return store.updateEvent(event.id, {
-      status: 'sent',
-      replyText: text,
-      sentAt: new Date().toISOString(),
-      error: null,
-      result: 'Reply posted on YouTube \u00b7 comment id ' + (id || '(none returned)'),
-    });
-  } catch (err) {
-    const summary = err.youtube ? err.detail || err.message : err.message;
-    console.error('youtube send failed', event.id, summary);
-    return store.updateEvent(event.id, { status: 'error', replyText: text, error: summary });
-  }
+async function sendYouTube(conn, event, text) {
+  const access = await ytAccessToken(conn);
+  const live = event.type === 'yt_live';
+  const body = live ? await youtube.sendLiveChat(access, event.liveChatId, text) : await youtube.replyToComment(access, event.commentId, text);
+  return (live ? 'Posted in the live chat, id ' : 'Reply posted on YouTube, comment id ') + (body.id || 'not returned');
 }
 
-function waContactWindow(userId, waId) {
-  let last = null;
-  for (const e of store.data.events) {
-    if (e.userId !== userId || e.platform !== 'whatsapp' || e.type !== 'wa_message') continue;
-    if (String(e.waId) !== String(waId)) continue;
-    if (!last || String(e.receivedAt) > String(last)) last = e.receivedAt;
-  }
-  return last;
+// The post or video a comment belongs to. Asked once, then remembered.
+const places = new Map();
+function place(id, ask) {
+  if (!id) return Promise.resolve(undefined);
+  if (places.size > 500) places.clear();
+  if (!places.has(id)) places.set(id, ask().catch((e) => { places.delete(id); console.warn('title lookup failed:', e.detail || e.message); }));
+  return places.get(id);
 }
+function igPlace(m) {
+  const caption = String((m && m.caption) || '').split('\n')[0].trim();
+  const kind = { REELS: 'Reel', STORY: 'Story' }[m && m.media_product_type] || 'Post';
+  return caption ? kind + ': ' + (caption.length > 70 ? caption.slice(0, 69).trim() + '\u2026' : caption) : undefined;
+}
+const igMedia = (conn, id) =>
+  place(id, async () => {
+    const res = await fetch(meta.graphBase() + '/' + id + '?fields=caption,media_product_type&access_token=' + encodeURIComponent(connToken(conn)));
+    if (!res.ok) throw new Error('http ' + res.status);
+    return igPlace(await res.json());
+  });
 
 async function handleWhatsAppPayload(payload) {
   const entries = Array.isArray(payload.entry) ? payload.entry : [];
@@ -467,29 +415,18 @@ async function handleWhatsAppPayload(payload) {
           (msg.audio ? '[voice note]' : '') ||
           '';
         if (!String(text).trim()) continue;
-        const settings = store.settings(user.id);
-        const receivedAt = msg.timestamp ? new Date(Number(msg.timestamp) * 1000).toISOString() : new Date().toISOString();
-        const win = whatsapp.windowState(receivedAt);
-        const event = store.addEvent({
+        activity.take(user, {
           userId: user.id,
           platform: 'whatsapp',
           type: 'wa_message',
           sourceId,
           waId: msg.from,
-          igsid: msg.from,
           username: name,
-          text: String(text).slice(0, 2000),
+          text: String(text).slice(0, 4096),
           messageId: msg.id,
-          lastInboundAt: receivedAt,
-          windowOpen: win.open,
-          windowNote: win.note,
-          status: settings.automation ? 'drafting' : 'received',
           source: 'webhook',
-          tReceived: Date.now(),
-          rawTime: receivedAt,
+          rawTime: msg.timestamp ? new Date(Number(msg.timestamp) * 1000).toISOString() : null,
         });
-        pushEvent(user.id, event, true);
-        if (settings.automation) draftForEvent(event, user).catch((e) => console.error('draft task failed', e.message));
       }
     }
   }
@@ -514,9 +451,10 @@ async function pollYouTubeOnce() {
         access = await ytAccessToken(conn);
       } catch (e) {
         console.error('youtube token refresh failed:', e.message);
+        if (LOGIN_GONE.test(e.message + ' ' + e.detail)) setProblem(user.id, 'youtube', 'Login expired');
         continue;
       }
-      const settings = store.settings(user.id);
+      setProblem(user.id, 'youtube', null);
       try {
         const threads = await youtube.commentThreads(access, conn.channelId, { maxResults: 10 });
         for (const t of threads.items || []) {
@@ -527,8 +465,9 @@ async function pollYouTubeOnce() {
           if (store.findEventBySource(sourceId)) continue;
           if (sn.authorChannelId && sn.authorChannelId.value === conn.channelId) continue;
           if (!isFresh(user, conn, sn.publishedAt)) continue;
-          const praise = isPraise(sn.textDisplay);
-          const event = store.addEvent({
+          const videoId = t.snippet.videoId;
+          const title = await place(videoId, () => youtube.videoTitle(access, videoId));
+          activity.take(user, {
             userId: user.id,
             platform: 'youtube',
             type: 'yt_comment',
@@ -536,15 +475,11 @@ async function pollYouTubeOnce() {
             commentId: top.id,
             username: sn.authorDisplayName || 'viewer',
             text: String(sn.textDisplay || '').slice(0, 2000),
-            videoId: t.snippet && t.snippet.videoId,
-            status: !settings.automation ? 'received' : praise ? 'skipped' : 'drafting',
-            draftNote: praise ? 'Simple praise, left alone.' : null,
+            videoId,
+            where: title ? 'Video: ' + title : undefined,
             source: 'youtube-poll',
-            tReceived: Date.now(),
             rawTime: sn.publishedAt || null,
           });
-          pushEvent(user.id, event, true);
-          if (settings.automation && !praise) draftForEvent(event, user).catch((e) => console.error('draft task failed', e.message));
         }
       } catch (e) {
         console.error('youtube comment poll failed:', e.detail || e.message);
@@ -553,37 +488,43 @@ async function pollYouTubeOnce() {
         const live = await youtube.activeBroadcasts(access);
         const b = (live.items || [])[0];
         const liveChatId = b && b.snippet ? b.snippet.liveChatId : null;
+        const was = JSON.stringify(liveFor(user.id));
+        if (!liveChatId) conn.live = null;
+        else {
+          if (conn.liveChatId !== liveChatId) Object.assign(conn, { liveChatId, liveChatPageToken: null });
+          conn.live = { title: b.snippet.title || 'YouTube stream', startedAt: Date.parse(b.snippet.actualStartTime) || Date.now() };
+          conn.liveSeen = Date.now();
+        }
+        if (JSON.stringify(liveFor(user.id)) !== was) {
+          store.save();
+          push(user.id, { kind: 'live', value: liveFor(user.id) });
+        }
         if (liveChatId) {
-          if (conn.liveChatId !== liveChatId) store.setYtConnection(Object.assign({ userId: user.id }, conn, { liveChatId }));
           const page = await youtube.liveChatMessages(access, liveChatId, conn.liveChatPageToken || null);
-          if (page.nextPageToken) store.setYtConnection(Object.assign({ userId: user.id }, conn, { liveChatId, liveChatPageToken: page.nextPageToken }));
+          if (page.nextPageToken) conn.liveChatPageToken = page.nextPageToken;
+          store.save();
           for (const m of page.items || []) {
             const sn = m.snippet || {};
             const author = m.authorDetails || {};
-            const sourceId = 'ytl:' + m.id;
-            if (store.findEventBySource(sourceId)) continue;
+            const at = Date.parse(sn.publishedAt) || Date.now();
             if (sn.type !== 'textMessageEvent') continue;
-            if (author.isChatOwner || author.isChatModerator) continue;
+            if (author.isChatOwner || author.isChatModerator || author.channelId === conn.channelId) continue;
+            if (Date.now() - at > R.LIVE_STALE) continue;
             const text = (sn.displayMessage || (sn.textMessageDetails && sn.textMessageDetails.messageText) || '').trim();
             if (!text) continue;
-            if (author.channelId === conn.channelId) continue;
-            const praise = isPraise(text);
-            const event = store.addEvent({
+            activity.take(user, {
               userId: user.id,
               platform: 'youtube',
               type: 'yt_live',
-              sourceId,
+              sourceId: 'ytl:' + m.id,
               liveChatId,
               username: author.displayName || 'viewer',
               text: text.slice(0, 1000),
-              status: !settings.automation ? 'received' : praise ? 'skipped' : 'drafting',
-              draftNote: praise ? 'Simple praise, left alone.' : null,
+              where: conn.live.title,
               source: 'youtube-poll',
-              tReceived: Date.now(),
               rawTime: sn.publishedAt || null,
+              lastAt: at,
             });
-            pushEvent(user.id, event, true);
-            if (settings.automation && !praise) draftForEvent(event, user).catch((e) => console.error('draft task failed', e.message));
           }
         }
       } catch (e) {
@@ -592,45 +533,6 @@ async function pollYouTubeOnce() {
     }
   } finally {
     ytPollBusy = false;
-  }
-}
-
-async function draftForEvent(event, user) {
-  const settings = store.settings(user.id);
-  const conn = store.connection(user.id);
-  const knowledge = store.knowledge(user.id);
-  try {
-    const draft = await ai.draftReply({
-      knowledge,
-      blockedTopics: settings.blockedTopics,
-      username: conn ? conn.username : '',
-      text: event.text,
-      kind: event.type === 'dm' ? 'dm' : event.type === 'yt_live' ? 'live' : 'comment',
-      platform: event.platform || 'instagram',
-      storyReply: !!(event.storyReply || /reply to your story/i.test(event.text || '')),
-    });
-    const patch = {
-      draft: draft.reply,
-      replyText: draft.reply,
-      draftNote: draft.note || '',
-      grounded: draft.grounded === true,
-      draftModel: draft.model || null,
-      status: 'draft',
-      tDraft: Date.now(),
-    };
-    const updated = store.updateEvent(event.id, patch);
-    pushEvent(user.id, updated, false);
-    if (!settings.approvalFirst) {
-      const sent = await sendApprovedReply(updated, user, draft.reply);
-      pushEvent(user.id, sent, false);
-    }
-    return updated;
-  } catch (err) {
-    const detail = err.aiError ? 'AI error: ' + (err.detail || err.message) : 'AI error: ' + err.message;
-    console.error('draft failed', event.id, detail);
-    const failed = store.updateEvent(event.id, { status: 'error', error: detail });
-    pushEvent(user.id, failed, false);
-    return failed;
   }
 }
 
@@ -658,31 +560,22 @@ async function handleWebhookPayload(payload) {
         if (fromId && fromId === String(conn.igUserId)) continue; // our own reply
         const sourceId = 'comment:' + value.id;
         if (store.findEventBySource(sourceId)) continue;
-        const settings = store.settings(user.id);
-        const praise = isPraise(value.text);
-        const event = store.addEvent({
+        if (looksSystem(value.text)) continue;
+        const mediaId = value.media && value.media.id ? String(value.media.id) : null;
+        const where = await igMedia(conn, mediaId);
+        activity.take(user, {
           userId: user.id,
           type: field === 'live_comments' ? 'live_comment' : 'comment',
           sourceId,
           commentId: String(value.id),
           igsid: fromId,
-          username: (value.from && value.from.username) || 'unknown',
+          username: (value.from && value.from.username) || 'Someone',
           text: (value.text || '').slice(0, 2000),
-          mediaId: value.media && value.media.id ? String(value.media.id) : null,
-          mediaType: value.media && value.media.media_product_type ? String(value.media.media_product_type) : null,
-          status: !settings.automation ? 'received' : praise ? 'skipped' : 'drafting',
-          draftNote: praise ? 'Simple praise, left alone.' : null,
+          mediaId,
+          where: field === 'live_comments' ? 'Instagram Live' : where,
           source: 'webhook',
-          tReceived: Date.now(),
           rawTime: value.created_time || null,
         });
-        pushEvent(user.id, event, true);
-        if (settings.automation && !praise) {
-          draftForEvent(event, user).catch((e) => console.error('draft task failed', e.message));
-        } else {
-          store.updateEvent(event.id, { draftNote: 'Automation is off, so nothing was drafted.' });
-          pushEvent(user.id, store.getEvent(event.id), false);
-        }
       }
     }
 
@@ -695,40 +588,27 @@ async function handleWebhookPayload(payload) {
       if (!senderId || senderId === String(conn.igUserId)) continue;
       const sourceId = 'dm:' + (m.mid || senderId + ':' + (msg.timestamp || ''));
       if (store.findEventBySource(sourceId)) continue;
-      const settings = store.settings(user.id);
       const story = m.reply_to && m.reply_to.story ? m.reply_to.story : null;
-      const fallbackText = story
-        ? '(reply to your story, no text)'
-        : m.attachments
-          ? '(attachment, no text)'
-          : '';
-      const event = store.addEvent({
+      const fallbackText = story ? '(reply to your story, no text)' : m.attachments ? '(attachment, no text)' : '';
+      if (looksSystem(m.text || fallbackText)) continue;
+      activity.take(user, {
         userId: user.id,
         type: 'dm',
         sourceId,
         igsid: senderId,
-        username: 'igsid ' + senderId.slice(-6),
+        username: 'Instagram user ' + senderId.slice(-6),
         storyReply: story,
         text: (m.text || fallbackText).slice(0, 2000),
         messageId: m.mid || null,
-        status: settings.automation ? 'drafting' : 'received',
         source: 'webhook',
-        tReceived: Date.now(),
         rawTime: msg.timestamp ? new Date(Number(msg.timestamp)).toISOString() : null,
       });
-      pushEvent(user.id, event, true);
-      if (settings.automation) {
-        draftForEvent(event, user).catch((e) => console.error('draft task failed', e.message));
-      } else {
-        store.updateEvent(event.id, { draftNote: 'Automation is off, so nothing was drafted.' });
-        pushEvent(user.id, store.getEvent(event.id), false);
-      }
     }
   }
 }
 
 // ---------------------------------------------------------------- routing
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
 
 function serveStatic(req, res, urlPath) {
   const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
@@ -737,9 +617,77 @@ function serveStatic(req, res, urlPath) {
   if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return false;
   const ext = path.extname(full).toLowerCase();
   const headers = { 'content-type': MIME[ext] || 'application/octet-stream' };
-  if (ext === '.html') headers['cache-control'] = 'no-cache';
+  headers['cache-control'] = ext === '.woff2' ? 'public, max-age=31536000' : 'no-cache';
   send(res, 200, fs.readFileSync(full), headers);
   return true;
+}
+
+function disconnected(res, user, channel, message) {
+  activity.release(user.id, channel);
+  push(user.id, { kind: 'channels', value: channelsFor(user.id) });
+  if (channel === 'youtube') push(user.id, { kind: 'live', value: null });
+  return sendJson(res, 200, { ok: true, message });
+}
+
+const NO = (error) => ({ ok: false, error });
+async function appCall(user, name, body) {
+  const flow = activity.flow(user.id);
+  if (name === 'settings') {
+    const before = settingsFor(user.id);
+    const patch = {};
+    for (const k of ['automation', 'approvalFirst']) if (typeof body[k] === 'boolean') patch[k] = body[k];
+    if (Array.isArray(body.blockedTopics)) {
+      patch.blockedTopics = [...new Set(body.blockedTopics.map((t) => String(t).trim()).filter(Boolean))];
+      if (patch.blockedTopics.length > 20 || patch.blockedTopics.some((t) => t.length > 60)) return NO('Keep it to 20 topics of up to 60 characters each. Nothing was changed.');
+    }
+    if (body.channels && typeof body.channels === 'object') {
+      patch.channels = Object.assign({}, before.channels);
+      for (const c of R.CHANNELS) if (typeof body.channels[c] === 'boolean') patch.channels[c] = body.channels[c];
+    }
+    store.updateSettings(user.id, patch);
+    push(user.id, { kind: 'settings', value: settingsFor(user.id) });
+    flow.settingsChanged(before);
+    return { ok: true };
+  }
+  if (name === 'info') {
+    if (!Array.isArray(body.sections)) return NO('Your information could not be read. Nothing was changed.');
+    const text = R.serializeInfo(body.sections.map((s) => ({ title: String((s && s.title) || ''), text: String((s && s.text) || '') })));
+    if (text.length > 20000) return NO('Your information box is over 20,000 characters. The last change was not saved.');
+    store.setKnowledge(user.id, text);
+    push(user.id, { kind: 'info', value: R.parseInfo(text) });
+    return { ok: true };
+  }
+  if (name === 'try') {
+    const text = String(body.question || '').trim().slice(0, 2000);
+    if (!text) return NO('Type a question first.');
+    const topics = store.settings(user.id).blockedTopics;
+    const topic = R.matchTopic(text, topics);
+    if (topic) return { ok: true, status: 'blocked', topic };
+    const info = store.knowledge(user.id);
+    const fact = body.fact ? String(body.fact).slice(0, 1000) : null;
+    const item = { channel: 'instagram', kind: 'comment', text };
+    try {
+      return Object.assign({ ok: true }, Flow.verdict(await ai.draft(item, { info, topics, fact, lang: R.detectLang(text), owner: activity.owner(user.id, 'instagram') }), item, [info, fact], topics));
+    } catch (e) {
+      console.error('try a question failed', e.message);
+      return NO((views.plainError(e.message) || 'ReplyLive could not write a draft.') + ' Try again.');
+    }
+  }
+  if (name === 'done') {
+    user.onboarded = true;
+    store.save();
+    return { ok: true };
+  }
+  const id = /^item\/([A-Za-z0-9_]+)$/.exec(name);
+  if (!id) return NO('Unknown action.');
+  if (!store.getEvent(id[1], user.id)) return NO('This message is no longer here.');
+  const text = (v, max) => (v === undefined || v === null ? undefined : String(v).slice(0, max));
+  return flow.act(id[1], String(body.name || ''), {
+    text: text(body.text, 20000),
+    lang: R.LANGS.includes(body.lang) ? body.lang : undefined,
+    instruction: text(body.instruction, 500),
+    fact: text(body.fact, 1000),
+  });
 }
 
 const server = http.createServer(async (req, res) => {
@@ -811,68 +759,17 @@ const server = http.createServer(async (req, res) => {
     if (p === '/dashboard' && req.method === 'GET') {
       const user = currentUser(req);
       if (!user) return redirect(res, '/signin');
-      const conn = store.connection(user.id);
-      const settings = store.settings(user.id);
-      const notices = url.searchParams.get('msg') || '';
-      const noticeKind = url.searchParams.get('kind') || '';
-      return sendHtml(
-        res,
-        200,
-        views.dashboardPage({
-          user,
-          conn,
-          settings,
-          knowledge: store.knowledge(user.id),
-          events: store.eventsFor(user.id, 60),
-          counts: store.countsFor(user.id),
-          notices,
-          noticeKind,
-          configState: configState(),
-          waConn: store.waConnection(user.id),
-          ytConn: store.ytConnection(user.id),
-          waConfig: waConfigState(),
-          ytConfig: ytConfigState(),
-        })
-      );
+      serveStatic(req, res, '/app/app.html');
+      return;
     }
 
-    // ---- settings + knowledge
-    if (p === '/api/settings' && req.method === 'POST') {
-      const user = requireUser(req, res);
-      if (!user) return;
-      const body = parseForm(await readBody(req), req.headers['content-type']);
-      const blocked = String(body.blockedTopics || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .slice(0, 20);
-      const before = store.settings(user.id).automation;
-      const saved = store.updateSettings(user.id, {
-        automation: body.automation === 'on',
-        approvalFirst: body.approvalFirst === 'on',
-        blockedTopics: blocked,
-      });
-      // Turning automation back on drafts anything that arrived while it was off.
-      let drafted = 0;
-      if (saved.automation && !before) {
-        const waiting = store.eventsFor(user.id, 60).filter((e) => e.status === 'received' && !e.draft);
-        for (const e of waiting) {
-          store.updateEvent(e.id, { status: 'drafting' });
-          pushEvent(user.id, store.getEvent(e.id), false);
-          draftForEvent(store.getEvent(e.id), user).catch((err) => console.error('catch-up draft failed', err.message));
-          drafted++;
-        }
-      }
-      const note = drafted ? 'Controls saved. Drafting ' + drafted + ' item(s) that arrived while automation was off.' : 'Controls saved.';
-      return redirect(res, '/dashboard?kind=ok&msg=' + encodeURIComponent(note));
-    }
-
-    if (p === '/api/knowledge' && req.method === 'POST') {
-      const user = requireUser(req, res);
-      if (!user) return;
-      const body = parseForm(await readBody(req), req.headers['content-type']);
-      store.setKnowledge(user.id, String(body.knowledge || ''));
-      return redirect(res, '/dashboard?kind=ok&msg=' + encodeURIComponent('Information saved. New replies use it from now on.'));
+    // ---- the dashboard's own calls, all JSON
+    if (p === '/api/app' || p.startsWith('/api/app/')) {
+      const user = currentUser(req);
+      if (!user) return sendJson(res, 401, { ok: false, error: 'You are signed out.' });
+      if (p === '/api/app' && req.method === 'GET') return sendJson(res, 200, { ok: true, now: Date.now(), items: activity.items(user.id), state: snapshot(user) });
+      if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'Not allowed.' });
+      return sendJson(res, 200, await appCall(user, p.slice('/api/app/'.length), Object(parseForm(await readBody(req), 'application/json'))));
     }
 
     // ---- whatsapp: Embedded Signup, webhook, disconnect
@@ -949,6 +846,7 @@ const server = http.createServer(async (req, res) => {
           tokenLast4: token.slice(-4),
           subscribed,
           subscribeError,
+          problem: subscribed ? null : 'Messages are not arriving',
         });
         return sendJson(res, 200, {
           ok: true,
@@ -1005,7 +903,7 @@ const server = http.createServer(async (req, res) => {
       if (!user) return;
       const conn = store.waConnection(user.id);
       if (conn) {
-        const token = connToken(conn);
+        const token = readToken(conn);
         if (token) {
           try {
             await whatsapp.unsubscribeApp(conn.wabaId, token);
@@ -1015,7 +913,7 @@ const server = http.createServer(async (req, res) => {
         }
         store.clearWaConnection(user.id);
       }
-      return redirect(res, '/dashboard?kind=ok&msg=' + encodeURIComponent('WhatsApp disconnected and the token deleted.'));
+      return disconnected(res, user, 'whatsapp', 'WhatsApp is disconnected and its token is deleted.');
     }
 
     // ---- youtube connect / callback / disconnect
@@ -1059,6 +957,7 @@ const server = http.createServer(async (req, res) => {
           handle: info.handle,
           refreshEnc: encrypt(tok.refresh_token, tokenKey()),
           scope: tok.scope || youtube.SCOPE,
+          problem: null,
         });
         return redirect(res, '/dashboard?kind=ok&msg=' + encodeURIComponent('YouTube connected: ' + info.title));
       } catch (e) {
@@ -1070,7 +969,7 @@ const server = http.createServer(async (req, res) => {
       const user = requireUser(req, res);
       if (!user) return;
       store.clearYtConnection(user.id);
-      return redirect(res, '/dashboard?kind=ok&msg=' + encodeURIComponent('YouTube disconnected and the refresh token deleted.'));
+      return disconnected(res, user, 'youtube', 'YouTube is disconnected and its token is deleted.');
     }
 
     // ---- instagram connect / callback / disconnect
@@ -1155,6 +1054,7 @@ const server = http.createServer(async (req, res) => {
           tokenType: tok.token_type || 'bearer',
           subscribed,
           subscribeError,
+          problem: null,
         });
         const note = subscribed
           ? 'Instagram connected.'
@@ -1177,97 +1077,17 @@ const server = http.createServer(async (req, res) => {
       const user = requireUser(req, res);
       if (!user) return;
       const conn = store.connection(user.id);
-      let note = 'Disconnected. The stored token is deleted and automation for this account has stopped.';
-      let kind = 'ok';
-      if (conn) {
-        const token = (() => {
-          try {
-            return connToken(conn);
-          } catch (e) {
-            return null;
-          }
-        })();
-        if (token) {
-          try {
-            await meta.unsubscribeApp(conn.igUserId, token);
-          } catch (e) {
-            kind = 'bad';
-            note = 'Disconnected on this server and the token is deleted. Meta also refused to remove the webhook subscription: ' + meta.errorSummary(e);
-          }
-        }
-        store.clearConnection(user.id);
-      }
-      store.updateSettings(user.id, { automation: false });
-      return redirect(res, '/dashboard?kind=' + kind + '&msg=' + encodeURIComponent(note));
-    }
-
-    // ---- event actions
-    const evMatch = /^\/api\/event\/([A-Za-z0-9_]+)\/action$/.exec(p);
-    if (evMatch && req.method === 'POST') {
-      const user = requireUser(req, res);
-      if (!user) return;
-      const event = store.getEvent(evMatch[1], user.id);
-      if (!event) return sendHtml(res, 404, views.errorPage({ title: 'That item is gone', message: 'This activity item does not exist on your account.' }));
-      const body = parseForm(await readBody(req), req.headers['content-type']);
-      const action = String(body.action || '');
-      const text = String(body.text || '').trim().slice(0, 2000);
-      const settings = store.settings(user.id);
-      if (!settings.automation) {
-        return redirect(res, '/dashboard?kind=bad&msg=' + encodeURIComponent('Automation is off, so nothing was sent. Turn automation on in Controls first.'));
-      }
-      if (action === 'reject') {
-        const rejected = store.updateEvent(event.id, { status: 'rejected', error: null });
-        pushEvent(user.id, rejected, false);
-        return redirect(res, '/dashboard?kind=ok&msg=' + encodeURIComponent('Reply rejected. Nothing was posted.'));
-      }
-      if (!text) {
-        return redirect(res, '/dashboard?kind=bad&msg=' + encodeURIComponent('The reply box was empty, so nothing was sent.'));
-      }
-      if (action === 'private') {
-        if ((event.platform || 'instagram') !== 'instagram') {
-          return redirect(res, '/dashboard?kind=bad&msg=' + encodeURIComponent('A private reply only exists on Instagram.'));
-        }
-        const conn = store.connection(user.id);
-        if (!conn) return redirect(res, '/dashboard?kind=bad&msg=' + encodeURIComponent('No Instagram account is connected.'));
-        const token = connToken(conn);
+      let note = 'Instagram is disconnected and its token is deleted.';
+      const token = conn && readToken(conn);
+      if (token) {
         try {
-          const out = await meta.sendPrivateReply(conn.igUserId, event.commentId, text, token);
-          const withPrivate = store.updateEvent(event.id, {
-            privateReply: { messageId: out.message_id || null, recipientId: out.recipient_id || null, sentAt: new Date().toISOString() },
-          });
-          pushEvent(user.id, withPrivate, false);
-          const sentRecord = store.addEvent({
-            userId: user.id,
-            type: 'outbound_dm',
-            sourceId: 'out:' + (out.message_id || Date.now()),
-            igsid: out.recipient_id || event.igsid || null,
-            username: event.username || 'commenter',
-            text,
-            messageId: out.message_id || null,
-            status: 'sent',
-            source: 'agent',
-            tReceived: Date.now(),
-            result: 'Private reply to @' + (event.username || 'commenter') + ' · message_id ' + (out.message_id || '(none returned)'),
-          });
-          pushEvent(user.id, sentRecord, true);
-          return redirect(res, '/dashboard?kind=ok&msg=' + encodeURIComponent('Private reply sent · message_id ' + (out.message_id || '(none returned)')));
+          await meta.unsubscribeApp(conn.igUserId, token);
         } catch (e) {
-          const summary = meta.errorSummary(e);
-          const withErr = store.updateEvent(event.id, { privateReply: { error: summary, sentAt: new Date().toISOString() } });
-          pushEvent(user.id, withErr, false);
-          return redirect(res, '/dashboard?kind=bad&msg=' + encodeURIComponent('Private reply failed: ' + summary));
+          note += ' Meta did not remove the message subscription: ' + meta.errorSummary(e);
         }
       }
-      if (action === 'approve') {
-        const updated = await sendApprovedReply(event, user, text);
-        pushEvent(user.id, updated, false);
-        const ok = updated.status === 'sent';
-        return redirect(
-          res,
-          '/dashboard?kind=' + (ok ? 'ok' : 'bad') + '&msg=' + encodeURIComponent(ok ? updated.result : 'Send failed: ' + updated.error)
-        );
-      }
-      return redirect(res, '/dashboard?kind=bad&msg=' + encodeURIComponent('Unknown action.'));
+      store.clearConnection(user.id);
+      return disconnected(res, user, 'instagram', note);
     }
 
     // ---- live updates for the open dashboard
@@ -1283,12 +1103,6 @@ const server = http.createServer(async (req, res) => {
       res.write('retry: 2000\n\n');
       if (!streams.has(user.id)) streams.set(user.id, new Set());
       streams.get(user.id).add(res);
-      const events = store.eventsFor(user.id, 60);
-      res.write(
-        'data: ' +
-          JSON.stringify({ kind: 'init', counts: store.countsFor(user.id), html: events.map(views.eventCard).join('') }) +
-          '\n\n'
-      );
       const ping = setInterval(() => {
         try {
           res.write(': ping\n\n');
@@ -1325,7 +1139,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- static + fallbacks
-    if (req.method === 'GET' && serveStatic(req, res, p)) return;
+    if (req.method === 'GET' && serveStatic(req, res, p === '/demo' ? '/app/app.html' : p)) return;
     if (p === '/favicon.ico') return send(res, 204, '');
     if (req.method === 'GET') {
       return sendHtml(res, 404, views.errorPage({ title: 'Page not found', message: 'That page does not exist on app.143.lat.' }));
@@ -1348,25 +1162,6 @@ const server = http.createServer(async (req, res) => {
 const POLL_MS = Number(env('POLL_MS', '6000'));
 let pollBusy = false;
 
-// Simple praise is left alone, as the public page promises. Short, no question,
-// and nothing but praise words or emoji.
-function isPraise(text) {
-  const t = String(text || '').trim().toLowerCase();
-  if (!t) return false;
-  if (t.length > 40) return false;
-  if (t.indexOf('?') >= 0) return false;
-  const words = t.replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
-  const praise = new Set([
-    'cool', 'nice', 'awesome', 'good', 'great', 'thanks', 'thank', 'you', 'love', 'loved', 'superb', 'amazing',
-    'best', 'wow', 'super', 'mast', 'mastt', 'badhiya', 'badiya', 'bdiya', 'shandar', 'zabardast', 'op', 'fire',
-    'lit', 'beautiful', 'perfect', 'excellent', 'bro', 'bhai', 'sir', 'ji', 'very', 'so', 'much', 'bahut', 'bohot',
-  ]);
-  const emojiOnly = /^[\p{Emoji_Presentation}\p{Emoji}\s]+$/u.test(t);
-  if (emojiOnly) return true;
-  if (!words.length) return false;
-  return words.every((w) => praise.has(w));
-}
-
 // Only ingest things that are new since the account was connected (with a little slack),
 // so opening the dashboard does not replay the creator's old inbox.
 function isFresh(user, conn, isoOrSeconds) {
@@ -1383,32 +1178,25 @@ function looksSystem(text, username) {
   return false;
 }
 
-async function ingestComment(user, conn, c, source) {
+async function ingestComment(user, conn, c, media) {
   const sourceId = 'comment:' + c.id;
   if (store.findEventBySource(sourceId)) return false;
   if (String(c.from && c.from.id) === String(conn.igUserId)) return false;
   if (!isFresh(user, conn, c.timestamp)) return false;
   if (looksSystem(c.text, c.username)) return false;
-  const settings = store.settings(user.id);
-  const praise = isPraise(c.text);
-  const event = store.addEvent({
+  activity.take(user, {
     userId: user.id,
     type: 'comment',
     sourceId,
     commentId: String(c.id),
     igsid: c.from && c.from.id ? String(c.from.id) : null,
-    username: c.username || (c.from && c.from.username) || 'unknown',
+    username: c.username || (c.from && c.from.username) || 'Someone',
     text: (c.text || '').slice(0, 2000),
-    status: !settings.automation ? 'received' : praise ? 'skipped' : 'drafting',
-    draftNote: praise ? 'Simple praise, left alone.' : null,
-    source,
-    tReceived: Date.now(),
+    mediaId: String(media.id),
+    where: igPlace(media),
+    source: 'api-poll',
     rawTime: c.timestamp || null,
   });
-  pushEvent(user.id, event, true);
-  if (settings.automation && !praise) {
-    draftForEvent(event, user).catch((e) => console.error('draft task failed', e.message));
-  }
   return true;
 }
 
@@ -1430,9 +1218,11 @@ async function pollOnce() {
       if (!token) continue;
       try {
         const mediaRes = await fetch(
-          meta.graphBase() + '/' + conn.igUserId + '/media?limit=2&access_token=' + encodeURIComponent(token)
+          meta.graphBase() + '/' + conn.igUserId + '/media?limit=2&fields=id,caption,media_product_type&access_token=' + encodeURIComponent(token)
         );
         const media = await mediaRes.json();
+        if (media.error) console.error('poll comments refused:', media.error.message);
+        setProblem(user.id, 'instagram', media.error && media.error.code === 190 ? 'Login expired' : null);
         for (const m of media.data || []) {
           const cRes = await fetch(
             meta.graphBase() +
@@ -1443,7 +1233,7 @@ async function pollOnce() {
           );
           const comments = await cRes.json();
           for (const c of comments.data || []) {
-            await ingestComment(user, conn, c, 'api-poll');
+            await ingestComment(user, conn, c, m);
           }
         }
       } catch (e) {
@@ -1477,25 +1267,18 @@ async function pollOnce() {
             const story = msg.reply_to && msg.reply_to.story ? msg.reply_to.story : null;
             const msgText = msg.message || (story ? '(reply to your story, no text)' : '');
             if (!String(msgText).trim()) continue;
-            const settings = store.settings(user.id);
-            const event = store.addEvent({
+            activity.take(user, {
               userId: user.id,
               type: 'dm',
               sourceId,
               igsid: fromId,
-              username: (msg.from && msg.from.username) || 'igsid ' + fromId.slice(-6),
+              username: (msg.from && msg.from.username) || 'Instagram user ' + fromId.slice(-6),
               storyReply: story,
               text: String(msgText).slice(0, 2000),
               messageId: msg.id,
-              status: settings.automation ? 'drafting' : 'received',
               source: 'api-poll',
-              tReceived: Date.now(),
               rawTime: msg.created_time || null,
             });
-            pushEvent(user.id, event, true);
-            if (settings.automation) {
-              draftForEvent(event, user).catch((e) => console.error('draft task failed', e.message));
-            }
           }
         }
       } catch (e) {
@@ -1510,6 +1293,7 @@ async function pollOnce() {
 setInterval(pollOnce, POLL_MS).unref();
 setInterval(pollYouTubeOnce, YT_POLL_MS).unref();
 
+activity.start();
 server.listen(PORT, HOST, () => {
   console.log('ReplyLive listening on http://' + HOST + ':' + PORT);
   const cfg = configState();

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F3F4F2">
+<title>Queue. ReplyLive</title>
+<link rel="icon" href="/app/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/app/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app/reply.css">
+<link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+<a class="sr" href="#mid">Skip to the queue</a>
+<div class="app" id="app">
+  <nav class="side" aria-label="Main">
+    <a class="logo" href="/" aria-label="ReplyLive home"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="2.6" pathLength="96" stroke-dasharray="72 24" transform="rotate(-90 10 10)"/><circle cx="10" cy="10" r="2.8" fill="currentColor"/></svg><span>ReplyLive</span></a>
+    <div class="tabs" id="tabs"></div>
+    <div class="side-accounts"><h2>Accounts</h2><div class="accounts"></div></div>
+    <div class="side-foot"></div>
+  </nav>
+  <main class="mid" id="mid" tabindex="-1">
+    <button class="says-bar" id="saysBar" type="button"><span></span><i>Controls</i></button>
+    <div class="live-bar" id="liveBar" hidden></div>
+    <div class="notices" id="notices"></div>
+    <section class="view" id="view-queue" aria-label="Queue">
+      <header class="head"><h1 id="headline"></h1><div class="tools" id="tools"></div></header>
+      <div class="filters" id="filters" role="group" aria-label="Show messages from"></div>
+      <div class="new-pill-slot"><button class="new-pill" id="newPill" type="button" hidden></button></div>
+      <div id="queue"></div>
+      <div id="empty" class="empty" hidden></div>
+    </section>
+    <section class="view" id="view-sent" aria-label="Sent" hidden></section>
+    <section class="view" id="view-info" aria-label="Information box" hidden></section>
+  </main>
+  <aside class="panel" id="panel" aria-label="Controls"><div class="grip" aria-hidden="true"></div><button class="btn panel-close" id="panelClose" type="button">Done</button><div id="controls"></div><div class="panel-accounts"><h2>Accounts</h2><div class="accounts"></div><div class="side-foot"></div></div></aside>
+  <div class="veil" id="veil"></div>
+  <div class="bottom" id="bottom"></div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="sr" id="say" aria-live="polite"></div>
+<div class="first" id="first" hidden></div>
+<script src="/app/rules.js"></script>
+<script src="/app/flow.js"></script>
+<script type="module" src="/app/app.js"></script>
+</body>
+</html>

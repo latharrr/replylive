@@ -1,0 +1,163 @@
+/* The landing page. It borrows the dashboard's parts and adds only layout and the scroll moments. */
+html, body { height: auto; }
+body { overflow: visible; overflow-x: clip; }
+main { position: relative; overflow-x: clip; } /* or a phone widens the page to fit the card while it is off to the side */
+.top { display: flex; justify-content: space-between; align-items: center; }
+:root { --card: min(546px, 47vw); --h: 430px; }
+.top, main > section:not(.build, .charge, .close), .foot { width: min(100% - 64px, 1240px); margin-inline: auto; }
+.charge, .close { padding-inline: max(32px, (100% - 1240px) / 2); }
+.top { padding: 18px 0; }
+.top .logo { padding: 0; min-height: 44px; }
+a.btn { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+main h2 { font-size: clamp(30px, 3.6vw, 48px); line-height: 1.1; letter-spacing: -0.02em; text-wrap: balance; }
+main .words p, .hero-side p { font-size: var(--t18); line-height: 1.5; color: var(--ink-soft); text-wrap: pretty; }
+
+/* The travelling card, and the empty places it stops at. Beside them the page keeps a clear lane. */
+.slot { width: var(--card); height: var(--h); }
+.trip { position: absolute; top: 0; left: 0; z-index: 5; width: var(--card); transform-origin: 0 0; }
+.trip .item, .still .slot .item { color: var(--ink); background: var(--surface); border-radius: var(--r-item); }
+.trip .item:not(.open)::after { display: none; }
+.trip.fly { will-change: transform; }
+.trip.fly .item { box-shadow: 0 2px 6px rgb(23 25 28 / 0.08), 0 34px 60px -26px rgb(23 25 28 / 0.42); }
+.aside { position: absolute; margin-top: 14px; padding-inline: 24px; font-size: var(--t13); color: var(--ink-soft); text-wrap: balance; opacity: 0; visibility: hidden; transition: opacity 120ms, visibility 0s 120ms; }
+.aside:is(.home, .on) { opacity: 1; visibility: visible; transition: opacity 120ms; }
+
+/* 1. A sentence that holds still while its last word changes, and the card that changes with it. */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) var(--card); gap: 0 56px; align-items: center; min-height: min(100svh - 80px, 720px); padding: 24px 0 72px; }
+.hero h1 { font-size: clamp(38px, 5.5vw, 80px); font-weight: 600; line-height: 1.12; letter-spacing: -0.03em; margin-bottom: 8px; }
+.word { position: relative; display: inline-grid; perspective: 600px; letter-spacing: -0.015em; }
+.word > span { grid-area: 1 / 1; visibility: hidden; justify-self: start; padding: 0 0.08em; backface-visibility: hidden; }
+.word > .on { visibility: visible; }
+.word > .box { visibility: visible; justify-self: start; align-self: stretch; margin: 0.03em 0 0.07em; background: rgb(23 25 28 / 0.1); box-shadow: inset 0 0 0 1.5px var(--ink); transform: scaleX(0); transform-origin: 0 0; }
+.word > .cursor { visibility: visible; position: absolute; left: 0; top: calc(100% + 0.14em + 6px); width: 22px; height: 22px; padding: 0; opacity: 0; z-index: 2; }
+.hero-side { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.hero-side p { max-width: 44ch; }
+.hero-do { display: flex; flex-wrap: wrap; gap: 10px; }
+#still { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; background: none; }
+#still svg { width: 12px; height: 12px; fill: currentColor; }
+#still:not(.paused) .play, #still.paused .pause { display: none; }
+.hero-item .slot { height: calc(var(--h) + 66px); min-height: 500px; }
+
+/* 2. Cards slide down three lines into one list. */
+.merge { display: grid; grid-template-columns: minmax(0, 1fr) var(--card); gap: 0 56px; align-items: center; padding: 60px 0 88px; }
+.words p { max-width: 46ch; margin-top: 12px; }
+.flow { position: relative; }
+.flow svg.lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.flow .lines path { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.flow .lines .ran { stroke: var(--ink); }
+.flow > .mark { position: absolute; top: 0; width: 28px; height: 28px; margin-left: -14px; }
+.flow > .slot { position: absolute; left: 0; height: 68px; }
+.flow > .item { position: absolute; top: 0; left: 0; background: var(--surface); transition: none; will-change: transform; }
+
+/* 3. The one dark room. The controls and the message are lit, everything waiting behind them is not. */
+.charge { display: grid; grid-template-columns: minmax(0, 1fr) var(--card); gap: 0 56px; align-items: start; padding-block: 80px 88px; background: var(--ink); color: #fff; }
+.charge .words p { color: #B9BEC4; }
+.charge-panel { width: min(100%, 400px); margin: 28px 0 18px; border-radius: 22px; overflow: hidden; color: var(--ink); }
+.charge-queue { margin-top: 14px; }
+.charge .btn { min-height: 44px; }
+.charge :is(.charge-side, .charge-queue) > .btn { color: var(--ink); }
+.charge-queue > .item:not(.open) { --ink: #F3F4F2; --ink-soft: #A9AFB6; --line: #34383D; --press: #24272B; --surface: #17191C; --face: #3A3F45; --accent: #97A5FF; --accent-tint: #262C4D; --caution: #F0C36A; --caution-tint: #3B2F16; --danger: #FF9C90; --danger-tint: #45211D; color: var(--ink); }
+.charge-queue > .item:not(.open) .avatar > span { --face: #3A3F45; }
+.charge-queue > .item.open { color: var(--ink); }
+.charge :focus-visible { outline-color: currentColor; }
+
+/* 4. The page they wrote, with the card beside the line it used. */
+.knows { display: grid; grid-template-columns: minmax(0, 1fr) var(--card); gap: 32px 56px; align-items: start; padding: 88px 0 72px; }
+.knows .words { grid-column: 1 / -1; }
+.knows .slot { grid-area: 2 / 2; }
+.knows-paper { grid-area: 2 / 1; }
+.knows-paper .paper { padding: 20px 32px 28px 36px; }
+
+/* 5. The only pinned section. */
+.build { height: 240vh; }
+.build-stage { position: sticky; top: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 28px; height: 100vh; height: 100svh; padding: clamp(28px, 6vh, 64px) 0 56px; }
+.build-words { width: min(100% - 64px, 1120px); margin-inline: auto; }
+.build-words h2 { max-width: 15ch; }
+.build-words p { margin-top: 6px; }
+.build-words p a { color: var(--ink); }
+.build-fit { position: relative; perspective: 2200px; min-height: 0; }
+.board .slot { width: 100%; height: calc(var(--h) * var(--k, 1)); margin-bottom: 14px; }
+.board { position: absolute; left: 50%; margin-left: -560px; width: 1120px; height: 640px; transform-style: preserve-3d; transform-origin: 50% 0; }
+.layer { position: absolute; inset-block: 0; overflow: hidden; background: var(--canvas); }
+.base { inset: 0; border-radius: 20px; box-shadow: 0 0 0 1px var(--line), 0 40px 80px -40px rgb(23 25 28 / 0.35); }
+.l-side { left: 0; width: 208px; border-radius: 20px 0 0 20px; }
+.l-queue { left: 209px; right: 321px; padding: 26px 22px; }
+.l-queue h3 { padding-inline: 24px; font-size: var(--t24); line-height: 1.25; margin-bottom: 18px; }
+.l-controls { right: 0; width: 320px; border-left: 1px solid var(--line); border-radius: 0 20px 20px 0; background: var(--surface); }
+
+/* 6. */
+.asked { padding: 72px 0 88px; }
+.asked h2 { margin-bottom: 24px; }
+.asked > div { width: calc(100% - var(--card) - 56px); }
+details { border-bottom: 1px solid var(--line); }
+details:first-child { border-top: 1px solid var(--line); }
+summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; font-size: var(--t18); font-weight: 600; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ''; flex: none; width: 9px; height: 9px; margin: 0 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform 160ms var(--in); }
+[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+details p { max-width: 62ch; padding-bottom: 22px; font-size: 16px; line-height: 1.55; }
+.close { display: grid; grid-template-columns: minmax(0, 1fr) var(--card); gap: 32px 56px; align-items: center; padding-block: 88px; background: var(--accent); color: #fff; }
+.close h2 { max-width: 14ch; margin-bottom: 28px; font-size: clamp(34px, 4.6vw, 64px); }
+.close .btn { color: var(--ink); }
+.close :focus-visible { outline-color: #fff; }
+.close .slot { height: 288px; }
+.foot { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 20px 0 32px; font-size: var(--t13); color: var(--ink-soft); }
+.foot a, .foot span { padding: 6px 0; }
+
+/* The board is always the wide dashboard, so undo what app.css does to it on smaller screens. */
+.top .logo span, .board .logo span, .board .side-accounts h2 { display: inline; }
+.board .side { align-items: stretch; padding: 20px 12px; }
+.board .logo { padding: 0 10px; }
+.board .side-accounts h2 { display: block; }
+.board .tab { flex-direction: row; justify-content: flex-start; min-height: 40px; padding: 0 10px; font-size: var(--t15); }
+.board .account { display: grid; grid-template-columns: 18px 1fr; place-items: center start; padding: 4px 10px; }
+.board .account .mark { grid-row: 1 / 3; width: 18px; height: 18px; }
+.board .side .account > :not(.mark) { position: static; width: auto; height: auto; clip-path: none; }
+
+@media (min-width: 901px) and (max-width: 1160px) { .close .slot { height: 315px; } main .actions { gap: 6px; } main .actions .btn { padding-inline: 10px; } }
+
+@media (max-width: 900px) {
+  :root { --card: min(100vw - 16px, 560px); }
+  .top, main > section:not(.build, .charge, .close), .foot, .build-words { width: calc(100% - 32px); }
+  .charge, .close { padding-inline: 16px; }
+  .hero-item, .merge > .flow, .slot, .charge-queue { width: var(--card); margin-inline: calc((100% - var(--card)) / 2); }
+  .hero-item > .slot, .flow > .slot, .board .slot { margin-inline: 0; }
+  main .words p, .hero-side p { font-size: 16px; }
+  .hero, .merge, .knows, .close { display: block; }
+  .hero { min-height: 0; padding: 20px 0 40px; }
+  .hero h1 { font-size: clamp(38px, 12vw, 64px); }
+  .hero-side { gap: 16px; margin-bottom: 26px; }
+  .merge { padding: 40px 0 56px; } .merge .flow { margin-top: 28px; }
+  .charge { display: flex; flex-direction: column; padding-block: 56px; }
+  .charge-side, .charge-lane { display: contents; }
+  .charge .slot { order: 1; margin-top: 24px; } .charge-panel { order: 2; width: 100%; } #arrive { order: 3; align-self: flex-start; } .charge-queue { order: 4; }
+  .knows { padding: 56px 0 40px; }
+  .knows .slot { margin-block: 24px; }
+  .knows-paper .paper { padding: 10px 20px 16px; }
+  .words { transition: opacity 200ms; } .words.wait { opacity: 0; }
+  .build { height: 220vh; }
+  .build-stage { gap: 18px; padding: 24px 0 28px; }
+  .build-words .keys { display: none; } .build-words h2 { max-width: 18ch; }
+  .board { margin-left: -179px; width: 358px; height: 640px; }
+  .board .l-side { display: none; }
+  .l-queue { left: 0; right: 0; bottom: 140px; padding: 20px 8px; background: none; }
+  .l-queue h3 { padding: 0 12px; margin-bottom: 14px; font-size: 21px; }
+  .l-controls { top: auto; left: 0; width: auto; height: 140px; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 20px 20px; }
+  .l-controls .controls-top { padding: 14px 16px; }
+  .l-controls .says-main { font-size: var(--t18); }
+  .asked { padding: 40px 0 56px; } .asked > div { width: 100%; }
+  .close { padding-block: 56px; } .close .slot { height: 273px; margin-top: 32px; }
+}
+
+/* Reduced motion: every part of the story is on the page at once and nothing travels. */
+.still .build { height: auto; }
+.still .build-stage { position: static; height: auto; }
+.still .slot { height: auto; }
+.still .hero-item > .slot { display: none; }
+.still .hero-item { min-height: 500px; }
+.still .aside { opacity: 1; visibility: visible; }
+.still .flow > .slot { height: 68px; }
+@media (min-width: 901px) {
+  .still .asked { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 32px 72px; }
+  .still .asked > div { width: auto; }
+}

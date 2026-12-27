@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>The activity item, in every state. ReplyLive</title>
+<link rel="stylesheet" href="/app/reply.css">
+<style>
+  main { max-width: 1240px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 32px; line-height: 1.15; letter-spacing: -0.015em; }
+  main > p { max-width: 60ch; margin: 8px 0 28px; color: var(--ink-soft); }
+  .play { max-width: 720px; margin-bottom: 56px; }
+  .play .line { margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 40px 36px; align-items: start; }
+  .grid section { min-width: 0; }
+  .grid .item + .item { margin-top: 12px; }
+  .grid .item:not(.open)::after { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>One reply, eight states</h1>
+  <p>The first item plays from New to Sent as one element. Below it, each state is shown closed and open.</p>
+  <div class="play"><div class="line"><button class="btn ink" id="play" type="button">Play from New to Sent</button><span id="log" aria-live="polite"></span></div><div id="one" role="list"></div></div>
+  <div class="grid" id="grid" role="list"></div>
+</main>
+<script src="/app/rules.js"></script>
+<script src="/app/flow.js"></script>
+<script type="module" src="/app/states.js"></script>
+</body>
+</html>
