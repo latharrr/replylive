@@ -278,7 +278,14 @@ async function sendWhatsAppReply(event, user, text) {
   const conn = store.waConnection(user.id);
   if (!conn) return store.updateEvent(event.id, { status: 'error', error: 'no connected WhatsApp number' });
   const token = connToken(conn);
-  if (!token) return store.updateEvent(event.id, { status: 'error', error: 'the stored WhatsApp token could not be read' });
+  if (!token) {
+    return store.updateEvent(event.id, {
+      status: 'error',
+      error: conn.test
+        ? "Meta's test number has no access token on this server yet. Connect it with Embedded Signup, or paste the temporary token from WhatsApp, API setup, into the server, and the reply will send."
+        : 'the stored WhatsApp token could not be read',
+    });
+  }
   const win = whatsapp.windowState(event.lastInboundAt || event.receivedAt);
   if (!win.open) {
     console.warn('whatsapp send refused locally: window closed for', event.id);
