@@ -413,14 +413,44 @@ async function handleWhatsAppPayload(payload) {
   for (const entry of entries) {
     for (const change of entry.changes || []) {
       const value = change.value || {};
-      const phoneNumberId = value.metadata && value.metadata.phone_number_id;
-      const conn = store.waConnectionByPhoneNumberId(phoneNumberId);
+      const phoneNumberId =
+        (value.metadata && value.metadata.phone_number_id) ||
+        (value.metadata && value.metadata.phone_number_id === 0 ? '0' : null);
+      const conn = phoneNumberId ? store.waConnectionByPhoneNumberId(phoneNumberId) : null;
       const user = conn ? store.getUser(conn.userId) : null;
       if (!conn || !user) {
         store.data.meta.unmatchedWa = (store.data.meta.unmatchedWa || 0) + 1;
+        store.data.meta.lastWaPayload = JSON.stringify({
+          field: change.field,
+          entryId: entry.id,
+          keys: Object.keys(value),
+          metadata: value.metadata || null,
+          sample: JSON.stringify(value).slice(0, 700),
+        }).slice(0, 1400);
         store.save();
-        console.warn('whatsapp webhook for unknown number id', String(phoneNumberId).slice(0, 8));
+        console.warn('whatsapp webhook unmatched: field=' + change.field + ' numberId=' + String(phoneNumberId) + ' keys=' + Object.keys(value).join(','));
         continue;
+      }
+      for (const st of value.statuses || []) {
+        const rec = {
+          id: st.id,
+          status: st.status,
+          timestamp: st.timestamp,
+          recipient: st.recipient_id,
+          errors: st.errors || null,
+          at: new Date().toISOString(),
+        };
+        store.data.meta.lastWaStatuses = [rec].concat(store.data.meta.lastWaStatuses || []).slice(0, 10);
+        store.save();
+        console.log(
+          'whatsapp status: ' +
+            st.status +
+            ' id=...' +
+            String(st.id || '').slice(-14) +
+            ' to=' +
+            st.recipient_id +
+            (st.errors ? ' err=' + JSON.stringify(st.errors).slice(0, 300) : '')
+        );
       }
       const contacts = value.contacts || [];
       for (const msg of value.messages || []) {
