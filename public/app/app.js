@@ -166,7 +166,7 @@ function paintAccounts() {
       return `<button class="account${a.connected && !a.problem ? '' : ' off'}" type="button" data-channel="${c}">${mark(c)}<span>${R.CHANNEL_NAME[c]}</span><small>${esc(health)}</small></button>`;
     }).join('');
   });
-  document.querySelectorAll('.side-foot').forEach((f) => { f.innerHTML = engine.sample ? 'This is a demo. Nothing here is sent to anyone.' : esc(engine.state.user.email) + '<form method="post" action="/signout"><button class="text" type="submit">Sign out</button></form>'; });
+  document.querySelectorAll('.side-foot').forEach((f) => { f.innerHTML = engine.sample ? 'This is a demo. Nothing here is sent to anyone.' : esc(engine.state.user.email) + '<form method="post" action="/signout"><button class="text" type="submit">Sign out</button></form><button class="text erase" type="button">Delete my data</button>'; });
   paintNotices();
 }
 
@@ -197,6 +197,17 @@ function account(c) {
   if (cut) holdButton(cut, async () => { a.was = true; const r = await engine.disconnect(c); d.close(); toast(r.message || (r.ok ? R.CHANNEL_NAME[c] + ' is disconnected. Nothing more will be read or sent there.' : r.error)); });
   d.showModal();
   d.querySelector('.line button').focus(); // not the first link in the text
+}
+
+function erase() {
+  const d = el(`<dialog aria-label="Delete my data"><h2>Delete my data</h2>
+    <p>This deletes your account and everything kept here: your settings, your information box, the access to your channels, and every message, draft and reply. You can't undo it.</p>
+    <form method="post" action="/api/account/delete"><label>Type delete to confirm<input name="confirm" required pattern="\\s*[Dd][Ee][Ll][Ee][Tt][Ee]\\s*" title="Type the word delete" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <div class="line"><button class="btn danger" type="submit">Delete my data</button><button class="btn" type="button">Cancel</button></div></form></dialog>`);
+  document.body.append(d);
+  d.addEventListener('close', () => d.remove());
+  d.querySelector('[type=button]').addEventListener('click', () => d.close());
+  d.showModal();
 }
 
 function shortcuts() {
@@ -349,7 +360,7 @@ function keys(e, search) {
   $('veil').addEventListener('click', () => sheet(false));
   small.addEventListener('change', () => sheet(false));
   document.querySelector('.thumb-pause').addEventListener('click', async () => { await engine.set({ automation: !engine.state.settings.automation }); say(R.sentence(engine.state.settings)); });
-  document.addEventListener('click', (e) => { const b = e.target.closest('.account, .notice [data-channel]'); if (b) account(b.dataset.channel); });
+  document.addEventListener('click', (e) => { const b = e.target.closest('.account, .notice [data-channel]'); if (b) account(b.dataset.channel); if (e.target.closest('.erase')) erase(); });
   $('empty').addEventListener('click', (e) => {
     const d = e.target.dataset.do;
     if (d === 'reload') location.reload();

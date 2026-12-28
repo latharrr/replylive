@@ -20,6 +20,7 @@ body { overflow: hidden; }
 .account.off small { color: var(--caution); }
 .account.off .mark { opacity: 0.45; }
 .side-foot { margin-top: auto; padding: 16px 10px 0; font-size: var(--t13); color: var(--ink-soft); overflow-wrap: anywhere; }
+.side-foot .text { display: block; min-height: var(--tap); }
 .panel { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-left: 1px solid var(--line); }
 .panel-accounts, .grip, .panel-close, .bottom, .veil, .says-bar { display: none; }
 
@@ -160,12 +161,12 @@ dialog dt { font-weight: 600; } dialog dd { margin: 0; }
 .connect b { font-size: var(--t18); }
 .connect p { grid-column: 2 / 4; max-width: 56ch; color: var(--ink-soft); }
 .about textarea { display: block; width: 100%; min-height: 190px; padding: 14px 16px; font-size: 16px; line-height: 1.55; resize: vertical; }
-.about label { display: block; margin: 0 0 14px; font-weight: 600; }
-.about label input { margin-top: 5px; font-weight: 400; min-height: 44px; }
+.about label, dialog label { display: block; margin: 0 0 14px; font-weight: 600; }
+.about label input, dialog label input { margin-top: 5px; font-weight: 400; min-height: 44px; }
 .step .line { margin-top: 18px; }
 
 @media (max-width: 1240px) {
-  .app { grid-template-columns: 76px minmax(0, 1fr) 300px; }
+  .app { grid-template-columns: 84px minmax(0, 1fr) 300px; }
   .side { align-items: center; padding-inline: 6px; }
   .logo { justify-content: center; min-width: 44px; min-height: 44px; padding: 0; } .logo span, .side-accounts h2, .side > .side-foot { display: none; }
   .tabs { width: 100%; }
@@ -178,6 +179,10 @@ dialog dt { font-weight: 600; } dialog dd { margin: 0; }
   #view-info { margin-right: var(--edge); }
   .info { grid-template-columns: 1fr; }
   .try { position: static; }
+}
+/* The narrow side bar has the accounts but no room for Sign out, so that moves to the controls. */
+@media (min-width: 821px) and (max-width: 1240px) {
+  .panel-accounts { display: block; margin-inline: -10px; } .panel-accounts h2, .panel-accounts .accounts { display: none; }
 }
 @media (max-width: 820px) {
   .app { display: block; height: auto; }

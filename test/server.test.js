@@ -232,6 +232,23 @@ test('a draft that promises to send something later becomes a question, unless t
   assert.equal(read('A Sony ZV-E10 with a 16 mm lens.').grounded, true);
 });
 
+test('Delete my data needs the word, then removes that account and nobody else', async () => {
+  const gone = await client('leaving@example.com');
+  const stays = await client('staying@example.com');
+  for (const c of [gone, stays]) await c.post('/api/app/info', { sections: [{ title: 'Prices', text: 'Shoes: 900' }] });
+  const knows = async (c) => /Shoes/.test(JSON.stringify(await c.load()));
+  const erase = (confirm) => fetch(base + '/api/account/delete', { method: 'POST', redirect: 'manual', headers: { cookie: gone.cookie }, body: new URLSearchParams({ confirm }) });
+  assert.match((await erase('yes')).headers.get('location'), /^\/dashboard\?kind=bad&msg=Type%20delete/);
+  assert.ok(await knows(gone));
+  const done = await erase(' Delete ');
+  assert.equal(done.headers.get('location'), '/deleted');
+  assert.match(done.headers.get('set-cookie'), /Max-Age=0/);
+  assert.equal((await fetch(base + '/api/app', { headers: { cookie: gone.cookie } })).status, 401);
+  assert.ok(await knows(stays));
+  assert.ok(!(await knows(await client('leaving@example.com'))));
+  assert.match(await (await fetch(base + '/deleted')).text(), /<h1>Your data is deleted<\/h1>/);
+});
+
 test('half written model output never leaks, and praise is recognised', () => {
   assert.equal(ai.partialReply('{"topic": "Refunds", "grounded": true, "reply": "Sure'), '');
   assert.equal(ai.partialReply('{"topic": null, "grounded": false, "reply": "Sure'), '');

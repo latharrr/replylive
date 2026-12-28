@@ -1144,6 +1144,23 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // ---- delete the whole account (dashboard "Delete my data")
+    if (p === '/api/account/delete' && req.method === 'POST') {
+      const user = requireUser(req, res);
+      if (!user) return;
+      const body = parseForm(await readBody(req), req.headers['content-type']);
+      const typed = String(body.confirm || '').trim().toLowerCase();
+      if (typed !== 'delete') {
+        return redirect(res, '/dashboard?kind=bad&msg=' + encodeURIComponent('Type delete in the box to confirm. Nothing was deleted.'));
+      }
+      const removed = store.deleteUser(user.id);
+      console.log('account deleted', user.id, JSON.stringify(removed));
+      return redirect(res, '/deleted', { 'set-cookie': sessionCookie(req, '', 0) });
+    }
+
+    // ---- confirmation after a deletion
+    if (p === '/deleted' && req.method === 'GET') return sendHtml(res, 200, views.deletedPage());
+
     // ---- legal pages (linked from every footer; no sign-in needed)
     if (req.method === 'GET') {
       const slug = p.replace(/^\/+/, '').replace(/\.html$/, '');
