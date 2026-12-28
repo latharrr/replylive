@@ -60,7 +60,7 @@ export function flip(nodes, change, frame, options) {
 }
 
 export const initial = (name) => (/[\p{L}\p{N}]/u.exec(name || '') || ['?'])[0].toUpperCase();
-// A quiet tint chosen by name, so the same person always looks the same. The colours are in reply.css.
+// A colour chosen by name, so the same person always looks the same. The colours are in reply.css.
 export const tint = (name) => 't' + [...(name || '')].reduce((a, c) => (a * 31 + c.codePointAt(0)) % 997, 7) % 5;
 export const typeAndPlace = (item) => {
   const place = item.where || '';
@@ -74,6 +74,37 @@ export function failure(item) {
   if (item.errorAt === 'draft') return (item.reason || 'ReplyLive could not write this draft.') + ' Nothing was sent. Try again, or answer it yourself.';
   return (item.reason || channel + ' did not accept this reply.') + ' Your text is saved. Try again.';
 }
+
+// The runs of words two texts share, longest first: [from, to] in a, then [from, to] in b. One short word alone proves nothing.
+function shared(a, b) {
+  const cut = (s) => [...s.matchAll(/₹?\d+(?:,\d+)*|[\p{L}\p{M}]+/gu)].map((m) => ({ w: m[0].toLowerCase(), from: m.index, to: m.index + m[0].length }));
+  const x = cut(a);
+  const y = cut(b);
+  const runs = [];
+  for (;;) {
+    let best = { n: 0 };
+    x.forEach((_, i) => y.forEach((__, j) => {
+      let n = 0;
+      while (x[i + n] && y[j + n] && !x[i + n].used && !y[j + n].used && x[i + n].w === y[j + n].w) n++;
+      if (n > best.n) best = { i, j, n };
+    }));
+    const { i, j, n } = best;
+    if (!n || (n === 1 && x[i].w.length < 4 && !/\d/.test(x[i].w))) return runs;
+    for (let k = 0; k < n; k++) x[i + k].used = y[j + k].used = true;
+    runs.push([x[i].from, x[i + n - 1].to, y[j].from, y[j + n - 1].to]);
+  }
+}
+// Where a source shows in a reply: the words both have, or all of them when the two are in different languages.
+// Null once the creator has changed what the source supported.
+export function matches(reply, src) {
+  const at = reply.indexOf(src.words);
+  if (at < 0) return null;
+  const runs = shared(src.words, src.line);
+  return (runs.length ? runs : [[0, src.words.length, 0, src.line.length]]).map(([a, b, c, d]) => [a + at, b + at, c, d]);
+}
+// One highlight for the page. Each open card adds and removes only its own words.
+const LIT = window.Highlight && CSS.highlights ? new Highlight() : null;
+if (LIT) CSS.highlights.set('source', LIT);
 
 let uid = 0;
 
@@ -230,40 +261,45 @@ export function createItem(item, ctx) {
     }
   }
 
-  // Lights the words a source supports, without touching the text being edited.
+  // Lights the words the reply and the information box share, without touching the text being edited.
+  // At rest that is the first source.
+  let ranges = [];
   function light(i) {
+    if (LIT) ranges.forEach((r) => LIT.delete(r));
+    ranges = [];
+    const src = open && !w.sources.hidden ? (it.sources || [])[Math.max(0, i)] : null;
     [...w.chips.children].forEach((c, k) => c.classList.toggle('on', k === i));
-    const src = (it.sources || [])[Math.max(0, i)];
-    if (src) set(w.line, src.line);
-    w.line.classList.toggle('on', i >= 0);
-    const text = w.draft.firstChild;
-    const at = i >= 0 && src && w.draft.childNodes.length === 1 && text.nodeType === 3 ? text.data.indexOf(src.words) : -1;
-    w.draft.classList.toggle('lit', at >= 0);
-    if (window.Highlight && CSS.highlights) {
-      CSS.highlights.delete('source');
-      if (at >= 0) {
-        const range = new Range();
-        range.setStart(text, at);
-        range.setEnd(text, at + src.words.length);
-        CSS.highlights.set('source', new Highlight(range));
-      }
+    let text;
+    let runs = null;
+    for (text of src ? w.draft.childNodes : []) if (text.nodeType === 3 && (runs = matches(text.data, src))) break;
+    if (runs && LIT) ranges = runs.map(([a, b]) => { const r = new Range(); r.setStart(text, a); r.setEnd(text, b); LIT.add(r); return r; });
+    if (src) {
+      let at = 0;
+      const bits = (runs || []).map((r) => r.slice(2)).sort((a, b) => a[0] - b[0]).flatMap(([c, d]) => {
+        const m = document.createElement('mark');
+        m.textContent = src.line.slice(c, d);
+        const before = src.line.slice(at, c);
+        at = d;
+        return [before, m];
+      });
+      w.line.replaceChildren(...bits, src.line.slice(at) + (runs ? '' : ' (you changed the words this supported)'));
     }
-    if (i >= 0 && src && at < 0) set(w.line, src.line + ' (you changed the words this supported)');
-    if (ctx.lit) ctx.lit(i >= 0 ? src : null);
+    if (ctx.lit) ctx.lit(runs ? src : null);
   }
 
   function paintSources() {
     const list = it.sources || [];
     const has = (it.status === 'ready' || it.status === 'sending') && !it.own && !!it.draft;
     show(w.sources, has);
-    if (!has) return;
+    if (!has) return light(-1);
     set(w.srcL, list.length ? 'From your information box:' : 'No facts used. This reply makes no claims about you or your products.');
     const key = list.map((s) => s.section + s.line).join('|');
     if (w.chips.dataset.key !== key) {
       w.chips.dataset.key = key;
       w.chips.innerHTML = list.map((s, i) => `<button type="button" class="src" data-i="${i}">${esc(s.section)}</button>`).join('');
-      set(w.line, list.length ? list[0].line : '');
+      if (!list.length) set(w.line, '');
     }
+    light(-1);
   }
 
   function writeDraft() {

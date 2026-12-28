@@ -1,5 +1,5 @@
 // The information box: a page you write on, with a place to try a question beside it.
-import { el, esc, createItem, calm } from './item.js';
+import { el, esc, createItem, calm, matches } from './item.js';
 import { holdButton } from './controls.js';
 
 const R = window.Rules;
@@ -12,7 +12,7 @@ const HINT = {
   Links: 'Links you are happy for ReplyLive to share',
 };
 
-// Lights a line inside editable text without changing the text.
+// Lights the words of a line that a reply used, inside editable text and without changing it.
 export function lightLine(root, src) {
   if (!window.Highlight || !CSS.highlights) return;
   CSS.highlights.delete('source-line');
@@ -22,10 +22,12 @@ export function lightLine(root, src) {
   for (let n = walker && walker.nextNode(); n; n = walker.nextNode()) {
     const at = n.data.indexOf(src.line);
     if (at < 0) continue;
-    const range = new Range();
-    range.setStart(n, at);
-    range.setEnd(n, at + src.line.length);
-    CSS.highlights.set('source-line', new Highlight(range));
+    CSS.highlights.set('source-line', new Highlight(...matches(src.words, src).map(([, , c, d]) => {
+      const range = new Range();
+      range.setStart(n, at + c);
+      range.setEnd(n, at + d);
+      return range;
+    })));
     return;
   }
 }
@@ -138,10 +140,7 @@ export function mountInfo(root, engine, o) {
   paper.addEventListener('dragover', (e) => {
     if (![...e.dataTransfer.types].includes('Files')) return;
     e.preventDefault();
-    const b = paper.getBoundingClientRect();
     paper.classList.add('dropping');
-    paper.style.setProperty('--x', e.clientX - b.left + 'px');
-    paper.style.setProperty('--y', e.clientY - b.top + 'px');
   });
   paper.addEventListener('dragleave', (e) => { if (!paper.contains(e.relatedTarget)) paper.classList.remove('dropping'); });
   paper.addEventListener('drop', (e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); paper.classList.remove('dropping'); files([...e.dataTransfer.files]); });

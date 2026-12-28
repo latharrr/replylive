@@ -27,7 +27,7 @@ export function mountFirstRun({ app, view, engine, queue, toast, done }) {
   view.prepend(logo, step);
 
   function connect() {
-    step.innerHTML = `<p class="step-n">Step 1 of 3</p><h1 tabindex="-1">Connect one channel to begin</h1><p>The other two can wait. You can disconnect at any time.</p>
+    step.innerHTML = `<h1 tabindex="-1">Connect one channel to begin</h1><p>Step 1 of 3. The other two can wait. You can disconnect at any time.</p>
       <div class="connects">${R.CHANNELS.map((c) => { const a = engine.state.channels[c]; return `<div class="connect">${mark(c)}<b>${R.CHANNEL_NAME[c]}</b>${a.available === false ? '<span>Not available yet</span>' : `<button class="btn" type="button" data-channel="${c}">Connect ${R.CHANNEL_NAME[c]}</button>`}<p>${ACCESS[c]}</p></div>`; }).join('')}</div>
       <div class="line"><button class="text later" type="button">Look around first</button></div>`;
     step.querySelectorAll('[data-channel]').forEach((b) => b.addEventListener('click', async () => {
@@ -42,7 +42,7 @@ export function mountFirstRun({ app, view, engine, queue, toast, done }) {
 
   function about(byQuestion) {
     const asking = byQuestion === true;
-    step.innerHTML = `<p class="step-n">Step 2 of 3</p><h1 tabindex="-1">${asking ? 'Four short questions' : 'Tell ReplyLive what it may say'}</h1><p>${asking ? 'Skip any you like. Your answers go into your information box.' : 'Paste anything: your bio, a price list, an old FAQ. ReplyLive answers only from this, and asks you when something is missing.'}</p>
+    step.innerHTML = `<h1 tabindex="-1">${asking ? 'Four short questions' : 'Tell ReplyLive what it may say'}</h1><p>Step 2 of 3. ${asking ? 'Skip any you like. Your answers go into your information box.' : 'Paste anything: your bio, a price list, an old FAQ. ReplyLive answers only from this, and asks you when something is missing.'}</p>
       <form class="about">${asking ? QUESTIONS.map(([q, s]) => `<label>${q}<input data-section="${s}" dir="auto" autocomplete="off"></label>`).join('') : '<textarea aria-label="About you" dir="auto" placeholder="I teach physics to Class 11 and 12. Notes are free, the link is in the description. Full course ₹2,999. For brand work, write to..."></textarea>'}
       <div class="line"><button class="btn ink" type="submit">See three drafts</button><button class="text swap" type="button">${asking ? 'Paste something instead' : 'Answer four short questions instead'}</button></div></form>`;
     step.querySelector('.swap').addEventListener('click', () => about(!asking));
@@ -64,7 +64,7 @@ export function mountFirstRun({ app, view, engine, queue, toast, done }) {
   }
 
   function examples() {
-    step.innerHTML = '<p class="step-n">Step 3 of 3</p><h1 tabindex="-1">Approve one to open your dashboard</h1><p>These three messages are examples. They were written by us, and nothing here is sent to anyone. <button class="text" type="button">Open the dashboard</button></p>';
+    step.innerHTML = '<h1 tabindex="-1">Approve one to open your dashboard</h1><p>Step 3 of 3. These three messages are examples. They were written by us, and nothing here is sent to anyone. <button class="text" type="button">Open the dashboard</button></p>';
     app.classList.remove('writing');
     EXAMPLES.forEach((x) => engine.addExample(Object.assign({}, x)));
     queue.reset();

@@ -116,7 +116,7 @@ export const NICHES = {
       { channel: 'instagram', kind: 'dm', name: 'tara.jpg', where: 'Instagram DM', text: 'do you teach class 11 also?' },
       { channel: 'youtube', kind: 'comment', name: 'Manoj', where: 'Video: Ohm’s law in 12 minutes', text: 'notes ka link?' },
     ],
-    merge: ['t4', 't5', 't6', 't8', 't10'], charge: ['t6', 't7', 't8'], board: ['t5', 't8', 't12', 't15'],
+    rows: ['t4', 't5', 't8', 't10'],
   },
 
   food: {
@@ -192,7 +192,7 @@ export const NICHES = {
       { channel: 'instagram', kind: 'dm', name: 'anu.kitchen', where: 'Instagram DM', text: 'new recipe kab aayegi?' },
       { channel: 'youtube', kind: 'comment', name: 'Elsa', where: 'Video: सूजी का केक', text: 'Can I skip the egg?' },
     ],
-    merge: ['f2', 'f3', 'f4', 'f7', 'f8'], charge: ['f11', 'f6', 'f10'], board: ['f2', 'f3', 'f4', 'f7'],
+    rows: ['f2', 'f3', 'f4', 'f7'],
   },
 
   travel: {
@@ -276,7 +276,7 @@ export const NICHES = {
       { channel: 'instagram', kind: 'dm', name: 'tara.jpg', where: 'Instagram DM', text: 'is this shot on a phone?' },
       { channel: 'youtube', kind: 'comment', name: 'Gurpreet', where: 'Video: Spiti in 7 days', text: 'how much did the trip cost?' },
     ],
-    merge: ['v2', 'v3', 'v5', 'v6', 'v8'], charge: ['v10', 'v4', 'v6'], board: ['v2', 'v3', 'v5', 'v6'],
+    rows: ['v2', 'v3', 'v5', 'v6'],
   },
 
   music: {
@@ -349,7 +349,7 @@ export const NICHES = {
       { channel: 'instagram', kind: 'comment', name: 'naveen_v', where: 'Reel: one minute of kalyani', text: 'demo class hai kya?' },
       { channel: 'whatsapp', kind: 'dm', name: 'Fathima', where: 'WhatsApp chat', text: 'my son is 7, can he join as a beginner?' },
     ],
-    merge: ['m2', 'm3', 'm4', 'm6', 'm7'], charge: ['m10', 'm5', 'm3'], board: ['m2', 'm3', 'm4', 'm6'],
+    rows: ['m2', 'm3', 'm4', 'm6'],
   },
 
   shop: {
@@ -420,17 +420,13 @@ export const NICHES = {
       { channel: 'instagram', kind: 'dm', name: 'tara.jpg', where: 'Instagram DM', text: 'COD hai kya?' },
       { channel: 'whatsapp', kind: 'dm', name: 'Lata', where: 'WhatsApp chat', text: 'size change ho sakta hai?' },
     ],
-    merge: ['p2', 'p3', 'p4', 'p6', 'p9'], charge: ['p8', 'p5', 'p6'], board: ['p2', 'p3', 'p4', 'p9'],
+    rows: ['p2', 'p3', 'p4', 'p9'],
   },
 };
 
 if (!TAMIL) {
   delete NICHES.music;
-  const instead = { t15: 't10', f10: 'f9', v11: 'v9', p6: 'p7' }; // the Tamil viewers, and who takes their row
-  for (const n of Object.values(NICHES)) {
-    n.queue = n.queue.filter((i) => !instead[i.id]);
-    for (const list of ['merge', 'charge', 'board']) n[list] = n[list].map((id) => instead[id] || id);
-  }
+  for (const n of Object.values(NICHES)) n.queue = n.queue.filter((i) => !['t15', 'f10', 'v11', 'p6'].includes(i.id)); // the Tamil viewers
 }
 
 // Asked of every creator, whatever they make.

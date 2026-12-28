@@ -17,13 +17,13 @@ const STATES = [is('t17'), is('t18', { draft: 'Live class raat ' }), is(LEAD), i
 const grid = document.getElementById('grid');
 for (const s of STATES) {
   const box = document.createElement('section');
+  grid.append(box);
   for (const open of [false, true]) {
     if (open && s.status === 'sent') continue; // a sent reply is one line
     const item = createItem(Object.assign({}, s, { id: s.id + open }), ctx({ act() {} }));
+    box.append(item.node); // before it opens: words can only be lit on the page
     if (open) item.setOpen(true, { still: true });
-    box.append(item.node);
   }
-  grid.append(box);
 }
 
 let card = null;

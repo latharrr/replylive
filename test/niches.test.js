@@ -136,10 +136,7 @@ test('one switch hides Tamil, and no row goes missing', async (t) => {
     const seen = [...engine.items.values(), ...n.arrivals, ...off.sampleHistory(id, Date.now()), ...off.LANGS.flatMap((lang) => n.queue.map((i) => off.sampleDraft(i, { lang, facts: engine.facts, info: R.serializeInfo(engine.state.info) })))];
     assert.doesNotMatch(JSON.stringify([seen, engine.state, n.tab, n.language]), TAMIL, id);
     assert.ok(n.queue.length + 1 >= (id === 'teaching' ? 14 : 8), id);
-    for (const list of ['merge', 'charge', 'board']) {
-      assert.strictEqual(new Set(n[list]).size, on.NICHES[id][list].length, id + ' ' + list);
-      n[list].forEach((i) => assert.ok(engine.items.has(i), `${id} ${list} ${i}`));
-    }
+    n.rows.forEach((i) => assert.ok(engine.items.has(i), `${id} ${i}`)); // the landing page's list
   }
   const { reply } = off.sampleDraft({ text: 'நோட்ஸ் எங்கே கிடைக்கும்?' }, { facts: off.NICHES.teaching.facts, info: R.serializeInfo(off.sampleInfo('teaching')) });
   assert.match(reply, /^The notes are free/); // a visitor can still type it
@@ -176,4 +173,13 @@ test('changing a line changes the reply, and deleting it asks for the fact', asy
     assert.match(reply((s) => s.replace(line, line.replace(from, to))).reply, says);
     assert.strictEqual(reply((s) => s.replace(line, '')).grounded, false, id);
   }
+});
+
+test('the words lit in a reply are the ones its source has, and none once they are changed', async () => {
+  const { matches } = await import('../public/app/item.js');
+  const src = { line: 'Notes free hain. Link har video ke description mein hai.', words: 'Notes free hain, link description mein hai.' };
+  const lit = (reply, s) => (matches(reply, s) || []).map(([a, b, c, d]) => [reply.slice(a, b), s.line.slice(c, d)]);
+  assert.deepStrictEqual(lit('Haan ji. ' + src.words, src), [['Notes free hain, link', 'Notes free hain. Link'], ['description mein hai', 'description mein hai']]);
+  assert.deepStrictEqual(lit('Late September.', { line: 'स्पीति: सितंबर के अंत में।', words: 'Late September.' }), [['Late September.', 'स्पीति: सितंबर के अंत में।']], 'in two languages, all of it');
+  assert.strictEqual(matches('Notes paid hain.', src), null);
 });

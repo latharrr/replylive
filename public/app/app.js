@@ -166,7 +166,7 @@ function paintLive() {
   if (!live) return;
   const s = Math.max(0, Math.floor((Date.now() - live.startedAt) / 1000));
   const t = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((x, i) => (i ? String(x).padStart(2, '0') : x)).join(':');
-  if (!bar.firstChild) bar.append(el('<span class="rec" aria-hidden="true"></span>'), el('<span class="live-t"></span>'), el('<time></time>'));
+  if (!bar.firstChild) bar.append(el('<span class="live-t"></span>'), el('<time></time>'));
   bar.querySelector('.live-t').textContent = /^live/i.test(live.title) ? live.title : 'Live: ' + live.title;
   bar.querySelector('time').textContent = t;
 }

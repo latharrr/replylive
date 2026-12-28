@@ -24,51 +24,47 @@
   <a class="btn" href="/signin">Sign in</a>
 </header>
 <main id="main">
-  <section class="hero">
-    <h1><span>They ask in</span> <span><span data-lang>Hinglish</span>.</span> <span>You answer in</span> <span><span data-lang>Hinglish</span>.</span></h1>
-    <div class="hero-side">
-      <p>ReplyLive drafts replies to your Instagram, WhatsApp and YouTube messages. You approve every reply before it goes out, unless you turn that off.</p>
-      <div class="hero-do"><a class="btn ink" href="/signin">Connect a channel</a><a class="btn" href="/demo">Try the sample dashboard</a></div>
-      <fieldset class="makes" id="makes"><legend>What do you make?</legend><div></div></fieldset>
-    </div>
-    <div class="hero-item"><div class="slot" data-slot="hero"></div>
-      <div class="trip" id="trip"><div id="one"></div><p class="aside" id="oneNote">Go on, press it. This is the real reply card with a made up message, so nothing leaves this page.</p></div></div>
-  </section>
-
-  <section class="merge">
-    <div class="words"><h2>Three channels, one list</h2>
-      <p>Live questions come first, then replies close to their time limit, then whoever has waited longest.</p></div>
-    <div class="flow" id="flow" inert><div class="slot" data-slot="list"></div></div>
-  </section>
+  <div class="story" id="story">
+    <section class="hero">
+      <h1><span>They ask in</span> <span><span data-lang>Hinglish</span>.</span> <span>You answer in</span> <span><span data-lang>Hinglish</span>.</span></h1>
+      <div class="hero-side">
+        <p>ReplyLive drafts replies to your Instagram, WhatsApp and YouTube messages. You approve every reply before it goes out, unless you turn that off.</p>
+        <div class="hero-do"><a class="btn ink" href="/signin">Connect a channel</a><a class="btn" href="/demo">Try the sample dashboard</a></div>
+        <fieldset class="makes" id="makes"><legend>What do you make?</legend><div></div></fieldset>
+      </div>
+    </section>
+    <div class="lane" id="lane"><div class="trip" id="trip"><div class="lead" id="one"></div><p class="aside" id="oneNote">Go on, press it. This is the real reply card with a made up message, so nothing leaves this page.</p></div></div>
+    <section class="merge">
+      <div class="merge-words"><h2>Three channels, one list</h2>
+        <p>Live questions come first, then replies close to their time limit, then whoever has waited longest.</p></div>
+      <div class="marks" id="marks"></div>
+      <div class="rows" id="rows" inert></div>
+    </section>
+  </div>
 
   <section class="charge">
-    <div class="charge-side">
-      <div class="words">
-        <h2>You stay in charge</h2>
-        <p>These are the real controls. Turn something off, add a topic, then let a message arrive and see what happens to it.</p>
-      </div>
-      <div class="charge-panel" id="panel3"></div>
-      <button class="btn" id="arrive" type="button">Let a message arrive</button>
-    </div>
-    <div class="charge-lane"><div class="slot" data-slot="charge"></div><div class="charge-queue" id="queue3"></div></div>
+    <div class="charge-side"><h2>You stay in charge</h2><div class="slab" id="panel3"></div></div>
+    <div class="charge-lane"><p class="fate" id="fate">These are the real controls. Turn something off or add a topic, and see what happens to this message.</p><div class="lead" id="card3"></div></div>
   </section>
 
-  <section class="knows">
-    <div class="words">
+  <section class="only"><h2>If the answer is not in your information box, ReplyLive asks you and writes nothing.</h2></section>
+
+  <section class="knows" id="knows">
+    <div class="knows-side">
       <h2>It only knows what you told it</h2>
-      <p>Point at a source under the draft to see the line it came from. Change that line and the draft changes with it. Delete it and ReplyLive asks you.</p>
+      <p>This is a page you write. Change the lit line and the reply changes with it. Delete the line and ReplyLive asks you.</p>
+      <p class="said" id="said" aria-live="polite"></p>
     </div>
-    <div class="slot" data-slot="knows"></div>
-    <div class="knows-paper"><div class="paper"><div id="paper4"></div></div></div>
+    <div class="knows-page"><div class="paper" id="paper4"></div></div>
   </section>
 
   <section class="build" id="build">
     <div class="build-stage">
-      <div class="build-words words"><h2>One page that starts with what needs you</h2><p><span class="keys">J and K move, Enter approves. </span><a href="/demo">Try it with sample messages</a></p></div>
+      <div class="build-words"><h2>One page that starts with what needs you</h2><p><span class="keys">J and K move, Enter approves. </span><a href="/demo">Try it with sample messages</a></p></div>
       <div class="build-fit"><div class="board" id="board" inert>
         <div class="layer base"></div>
         <div class="layer l-side side"><span class="logo"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="2.6" pathLength="96" stroke-dasharray="72 24" transform="rotate(-90 10 10)"/><circle cx="10" cy="10" r="2.8" fill="currentColor"/></svg><span>ReplyLive</span></span><div class="tabs"><span class="tab" aria-current="page">Queue</span><span class="tab">Sent</span><span class="tab">Information box</span></div><div class="side-accounts"><h2>Accounts</h2><div id="accounts5"></div></div></div>
-        <div class="layer l-queue"><h3 id="head5"></h3><div class="slot" data-slot="board"></div><div id="queue5"></div></div>
+        <div class="layer l-queue"><h3 id="head5"></h3><div class="lead" id="queue5"></div></div>
         <div class="layer l-controls" id="panel5"></div>
       </div></div>
     </div>
@@ -80,6 +76,8 @@
       <details><summary>Can it send something I have not seen?</summary><p>Not unless you allow it. Approval first is on from the start, so every reply waits for you. If you turn it off, each new reply still waits 10 seconds with an Undo button, and it is only sent when it rests on a line from your information box.</p></details>
       <details><summary>What if it does not know the answer?</summary><p>It asks you one short question and writes nothing until you answer. You can save your answer so it knows next time.</p></details>
       <details><summary>What about refunds, or anything I would rather handle?</summary><p>Add it under Never answer. Messages it recognises as that topic come to you with an empty reply box and no draft. Spelling and slang vary, so check the odd one yourself, above all with approval first off.</p></details>
+    </div>
+    <div>
       <details><summary>Does it reply in the script my viewer used?</summary><p>Yes. Hinglish in Roman letters stays in Roman letters, and Hindi in Devanagari stays in Devanagari. You can pick another language on any reply.</p></details>
       <details><summary>Which accounts can I connect?</summary><p>An Instagram professional account, a WhatsApp Business number and a YouTube channel. You sign in on Meta’s or Google’s own page, so ReplyLive never sees your password.</p></details>
       <details><summary>Why do some replies show a time limit?</summary><p>Instagram and WhatsApp let a business answer a direct message for 24 hours after the person last wrote. ReplyLive shows the time left when a window is close to ending.</p></details>
@@ -87,9 +85,9 @@
   </section>
 
   <section class="close">
-    <div class="words"><h2>Clear a sample queue before you connect anything.</h2>
+    <div><h2>Clear a sample queue before you connect anything.</h2>
       <a class="btn" href="/demo">Try the sample dashboard</a></div>
-    <div class="slot" data-slot="close"></div>
+    <div id="card6" inert></div>
   </section>
 </main>
 <footer class="foot">
