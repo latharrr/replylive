@@ -164,6 +164,12 @@ function parseForm(buf, contentType) {
 
 function send(res, status, body, headers) {
   const h = Object.assign({ 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }, headers || {});
+  if (res.headOnly) {
+    const buf = Buffer.isBuffer(body) ? body : Buffer.from(body === undefined || body === null ? '' : String(body));
+    h['content-length'] = buf.length;
+    res.writeHead(status, h);
+    return res.end();
+  }
   res.writeHead(status, h);
   res.end(body);
 }
@@ -383,6 +389,7 @@ async function handleWhatsAppPayload(payload) {
       for (const st of value.statuses || []) {
         const rec = {
           id: st.id,
+          userId: conn.userId,
           status: st.status,
           timestamp: st.timestamp,
           recipient: st.recipient_id,
@@ -457,7 +464,7 @@ async function pollYouTubeOnce() {
       }
       setProblem(user.id, 'youtube', null);
       try {
-        const threads = await youtube.commentThreads(access, conn.channelId, { maxResults: 10 });
+        const threads = await youtube.commentThreads(access, conn.channelId, { maxResults: 100 });
         for (const t of threads.items || []) {
           const top = t.snippet && t.snippet.topLevelComment;
           if (!top) continue;
@@ -699,6 +706,15 @@ async function appCall(user, name, body) {
 const server = http.createServer(async (req, res) => {
   const url = new URL('http://localhost' + req.url); // joined, because a path like // is not a valid relative address
   const p = url.pathname.replace(/\/+$/, '') || '/';
+
+  // Uptime monitors and link checkers often ask with HEAD. Answer it as GET, with
+  // headers only, so a probe gets 200 instead of 405. The event stream is the one
+  // route that must not be opened for a HEAD, because it never ends.
+  if (req.method === 'HEAD') {
+    res.headOnly = true;
+    if (p === '/api/stream') return send(res, 200, '');
+    req.method = 'GET';
+  }
 
   try {
     // ---- health
