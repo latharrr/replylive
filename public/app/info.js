@@ -12,7 +12,7 @@ const HINT = {
   Links: 'Links you are happy for ReplyLive to share',
 };
 
-export function mountPaper(root, sections, onEdit) {
+function mountPaper(root, sections, onEdit) {
   root.innerHTML = sections.map((s, i) => `<section><h2 id="sec-${root.id}-${i}">${esc(s.title)}</h2><div class="write" role="textbox" aria-multiline="true" aria-labelledby="sec-${root.id}-${i}" contenteditable="plaintext-only" dir="auto" lang="${TAG[R.detectLang(s.text)]}" data-title="${esc(s.title)}" data-empty="${esc(HINT[s.title] || 'Anything a viewer might ask about')}">${esc(s.text)}</div></section>`).join('');
   root.querySelectorAll('.write').forEach((w) => {
     if (w.contentEditable !== 'plaintext-only') w.contentEditable = 'true';
@@ -21,7 +21,7 @@ export function mountPaper(root, sections, onEdit) {
   return () => [...root.querySelectorAll('.write')].map((w) => ({ title: w.dataset.title, text: w.innerText.replace(/\u00a0/g, ' ').trim() }));
 }
 
-export function mountTry(root, engine) {
+function mountTry(root, engine) {
   root.append(el(`<div class="try"><h2>Try a question</h2><p>Type what a viewer might ask. Nothing is sent.</p>
     <form class="line"><input aria-label="A question a viewer might ask" placeholder="How much does it cost?" dir="auto" autocomplete="off"><button class="btn" type="submit">Try</button></form><div class="answer" role="list" aria-live="polite"></div></div>`));
   const box = root.querySelector('.answer');

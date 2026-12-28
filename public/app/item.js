@@ -10,7 +10,7 @@ const MARK = {
   youtube: '<path fill="#FF0000" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814z"/><path fill="#fff" d="M9.545 15.568V8.432L15.818 12z"/>',
 };
 export const mark = (channel) => `<svg class="mark" viewBox="0 0 24 24" role="img" aria-label="${R.CHANNEL_NAME[channel]}">${MARK[channel]}</svg>`;
-export const ring = () => '<svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="ring-fill" cx="10" cy="10" r="7.5"/><g class="ring-turn"><circle class="ring-line" cx="10" cy="10" r="7.5" pathLength="96"/></g><circle class="ring-dot" cx="10" cy="10" r="2.6"/><path class="ring-bar" d="M4 16 16 4"/><path class="ring-tick" pathLength="1" d="M6.4 10.3 9 12.8 13.7 7.6"/></svg>';
+const ring = () => '<svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="ring-fill" cx="10" cy="10" r="7.5"/><g class="ring-turn"><circle class="ring-line" cx="10" cy="10" r="7.5" pathLength="96"/></g><circle class="ring-dot" cx="10" cy="10" r="2.6"/><path class="ring-bar" d="M4 16 16 4"/><path class="ring-tick" pathLength="1" d="M6.4 10.3 9 12.8 13.7 7.6"/></svg>';
 
 export const el = (html) => {
   const t = document.createElement('template');
@@ -49,7 +49,7 @@ const tongue = (text) => TAG[R.detectLang(text)]; // screen readers choose the v
 // Moves elements from where they were to where they are, and can be interrupted half way.
 // `from` starts one node somewhere else, `right` names the nodes that hold on to their right edge.
 export const MOVE = 200;
-export function flip(nodes, change, frame, options) {
+function flip(nodes, change, frame, options) {
   const o = Object.assign({ duration: MOVE, right: [] }, options);
   const base = frame.getBoundingClientRect();
   const before = nodes.map((n) => (o.from && o.from.node === n ? o.from : { r: n.getBoundingClientRect(), f: parseFloat(getComputedStyle(n).fontSize) }));
@@ -74,14 +74,14 @@ export function flip(nodes, change, frame, options) {
 }
 
 export const initial = (name) => (/[\p{L}\p{N}]/u.exec(name || '') || ['?'])[0].toUpperCase();
-export const typeAndPlace = (item) => {
+const typeAndPlace = (item) => {
   const place = item.where || '';
   if (item.kind === 'dm' && /DM$|chat$/.test(place)) return place;
   if (!place) return R.KIND_NAME[item.kind];
   return item.kind === 'comment' ? 'Comment on ' + place : R.KIND_NAME[item.kind] + ', ' + place.replace(/^Live: /, '');
 };
 
-export function failure(item) {
+function failure(item) {
   const channel = R.CHANNEL_NAME[item.channel];
   if (item.errorAt === 'draft') return (item.reason || 'ReplyLive could not write this draft.') + ' Nothing was sent. Try again, or answer it yourself.';
   return (item.reason || channel + ' did not accept this reply.') + ' Your text is saved. Try again.';

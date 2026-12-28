@@ -24,7 +24,7 @@ One Node process, no dependencies, Node 20.19 or later in the 20 line, or 22.7 o
 
 It listens on `127.0.0.1:8099` by default. In production nginx terminates TLS and proxies to it, with `proxy_buffering off` on `/api/stream` so dashboard updates arrive as they happen. The webhook paths have to be reachable over HTTPS with a valid certificate, because Meta will not deliver to a self-signed endpoint.
 
-The sample messages are in `public/app/niches.js`. To take Tamil off the site, set `TAMIL` to `false` in `public/app/languages.js`: the Music classes creator, the Tamil viewers and Tamil in the reply menu all go. A real viewer who writes in Tamil is still answered in Tamil.
+The demo at `/demo` runs on made up messages from `public/app/sample.js`, all in English. Nothing you do there is sent to the server.
 
 ## Endpoints
 
