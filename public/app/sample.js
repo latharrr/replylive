@@ -26,18 +26,19 @@ Each lesson is about 15 minutes long.` },
 ];
 
 // What a viewer may ask about, the line that answers it, and the reply that line gives. No `finds`: the creator is asked.
+// Anything unclear matches nothing, so the creator is asked rather than given the wrong fact.
 const FACTS = [
-  { asks: /camera|lens/i, section: 'About me', question: 'Which camera do you use?', finds: /film on (.+)/i, say: (x) => up(x) },
-  { asks: /\bmic|audio|sound/i, section: 'About me', question: 'Which microphone do you use?', finds: /microphone is (.+)/i, say: (x) => `It's ${x}` },
-  { asks: /\bedit|software/i, section: 'About me', question: 'What do you edit with?', finds: /edit in (.+)/i, say: (x) => up(x) },
-  { asks: /upload|new videos?|which days/i, section: 'About me', question: 'When do new videos go up?', finds: /^(new videos .+)/i, say: (x) => up(x) },
-  { asks: /room|light/i, section: 'About me', question: 'How do you film in a small room?', finds: /small room, (.+)/i, say: (x) => up(x) },
+  { asks: /^(?!.*(how much|course)).*(camera|lens)/i, section: 'About me', question: 'Which camera do you use?', finds: /film on (.+)/i, say: (x) => up(x) },
+  { asks: /^(?!.*how much).*(\bmic|audio)/i, section: 'About me', question: 'Which microphone do you use?', finds: /microphone is (.+)/i, say: (x) => `It's ${x}` },
+  { asks: /(what|which)\b.*\bedit(?!ing course)|software/i, section: 'About me', question: 'What do you edit with?', finds: /edit in (.+)/i, say: (x) => up(x) },
+  { asks: /upload|(new|next) videos?|which days/i, section: 'About me', question: 'When do new videos go up?', finds: /^(new videos .+)/i, say: (x) => up(x) },
+  { asks: /\b(my|small|tiny) room|where\b.*light/i, section: 'About me', question: 'How do you film in a small room?', finds: /small room, (.+)/i, say: (x) => up(x) },
   { asks: /discount/i, section: 'Prices', question: 'Do you offer a student discount?' },
-  { asks: /price|cost|how much/i, section: 'Prices', question: 'What does the course cost?', finds: /course (?:is|costs) (\D{0,3}\d.+)/i, say: (x) => `It's ${x}` },
-  { asks: /next|start|batch|group/i, section: 'Course', question: 'When does the next group start?', finds: /^(a new group .+)/i, say: (x) => up(x) },
-  { asks: /beginner|experience|phone/i, section: 'Course', question: 'Is the course right for a beginner?', finds: /course is (made .+)/i, say: (x) => `Yes, it's ${x}` },
-  { asks: /how long/i, section: 'Course', question: 'How long is each lesson?', finds: /^each lesson is (.+)/i, say: (x) => up(x) },
-  { asks: /collab|brand|sponsor|work with/i, section: 'Collabs', question: 'How should brands write to you?', finds: /brand work, (.+)/i, say: (x) => `Please ${x}` },
+  { asks: /^(?!.*(camera|lens|\bmic|light|experience|time)).*(price|cost|how much)/i, section: 'Prices', question: 'What does the course cost?', finds: /course (?:is|costs) (\D{0,3}\d.+)/i, say: (x) => `It's ${x}` },
+  { asks: /next (group|batch)|when (does|do|is|will)\b.*\b(start|begin)/i, section: 'Course', question: 'When does the next group start?', finds: /^(a new group .+)/i, say: (x) => up(x) },
+  { asks: /^(?!.*(camera|lens)).*beginner|phone.*course|course.*phone/i, section: 'Course', question: 'Is the course right for a beginner?', finds: /course is (made .+)/i, say: (x) => `Yes, it's ${x}` },
+  { asks: /how long.*lesson/i, section: 'Course', question: 'How long is each lesson?', finds: /^each lesson is (.+)/i, say: (x) => up(x) },
+  { asks: /collab|brand|sponsor|work with you/i, section: 'Collabs', question: 'How should brands write to you?', finds: /brand work, (.+)/i, say: (x) => `Please ${x}` },
 ];
 const up = (s) => s[0].toUpperCase() + s.slice(1);
 // Only the first part of what was said.

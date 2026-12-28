@@ -57,6 +57,15 @@ test('one message can ask two things, and a rewrite can be shorter or warmer', a
   assert.strictEqual(say('Who should we write to about a collab?', 'shorter'), 'Please email hello@noraellis.example.');
 });
 
+test('a question the box does not cover is asked back, never answered with another fact', async () => {
+  const { SampleEngine, sampleDraft } = await sample;
+  const info = R.serializeInfo(new SampleEngine([]).state.info);
+  const say = (text) => sampleDraft({ text }, { info }).reply;
+  for (const q of ['How much was your camera?', 'How much light do I need?', 'Do I need a camera for the course?', 'Can you edit my video?', 'What phone do you use?', 'How do I start making videos?', 'How long is the course?', 'Sounds good, thanks!']) assert.strictEqual(say(q), undefined, q);
+  assert.strictEqual(say('How much is the editing course?'), "It's ₹4,999. You pay once and keep all 24 lessons.");
+  assert.strictEqual(say('When is your next video?'), 'New videos go up every Tuesday and Friday, around 6 pm.');
+});
+
 test('nothing goes out until someone approves it', async (t) => {
   clock(t);
   const { SampleEngine, sampleItems, LEAD } = await sample;
