@@ -1324,6 +1324,14 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // ---- legal pages (linked from every footer; no sign-in needed)
+    if (req.method === 'GET') {
+      const slug = p.replace(/^\/+/, '').replace(/\.html$/, '');
+      if (slug === 'privacy' || slug === 'terms' || slug === 'data-deletion') {
+        return sendHtml(res, 200, views.legalPage({ slug }));
+      }
+    }
+
     // ---- static + fallbacks
     if (req.method === 'GET' && serveStatic(req, res, p)) return;
     if (p === '/favicon.ico') return send(res, 204, '');
