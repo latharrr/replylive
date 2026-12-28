@@ -86,7 +86,13 @@ test('search engines get robots, a sitemap and one address, and unknown pages ar
   assert.match(map.type, /^application\/xml/);
   const home = map.text.match(/<loc>(.+?)<\/loc>/)[1];
   assert.ok((await get('/')).text.includes(`<link rel="canonical" href="${home}">`));
-  assert.equal((await get('/no-such-page')).status, 404);
+  const lost = await get('/no-such-page?x=<b>');
+  assert.equal(lost.status, 404);
+  assert.match(lost.text, /You opened <bdi>\/no-such-page<\/bdi>/);
+  assert.match(lost.text, /href="\/signin"/);
+  assert.ok(!(await get("/<i>'x")).text.includes('<i>'));
+  assert.equal((await get('//evil.example/x')).status, 404);
+  assert.equal((await get('/app/social.png')).type, 'image/png');
 });
 
 test('signed out calls get 401, and nobody can touch another account', async () => {

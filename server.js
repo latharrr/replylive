@@ -691,7 +691,7 @@ async function appCall(user, name, body) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://localhost');
+  const url = new URL('http://localhost' + req.url); // joined, because a path like // is not a valid relative address
   const p = url.pathname.replace(/\/+$/, '') || '/';
 
   try {
@@ -1142,13 +1142,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && serveStatic(req, res, p === '/demo' ? '/app/app.html' : p)) return;
     if (p === '/favicon.ico') return send(res, 204, '');
     if (req.method === 'GET') {
-      return sendHtml(res, 404, views.errorPage({ title: 'Page not found', message: 'That page does not exist on app.143.lat.' }));
+      return sendHtml(res, 404, views.notFoundPage({ path: p, signedIn: !!currentUser(req) }));
     }
     return send(res, 405, 'method not allowed');
   } catch (err) {
     console.error('request failed', req.method, p, err.message);
     try {
-      return sendHtml(res, 500, views.errorPage({ title: 'Something went wrong', message: 'The server hit an error while handling this request.', details: err.message }));
+      return sendHtml(res, 500, views.errorPage({ title: 'Something went wrong on our side', message: 'ReplyLive could not finish that request. Try again in a minute.' }));
     } catch (e) {
       return send(res, 500, 'error');
     }

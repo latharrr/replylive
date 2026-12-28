@@ -74,7 +74,7 @@ function go(next, from) {
   for (const v of Object.keys(VIEWS)) $('view-' + v).hidden = v !== view;
   document.querySelectorAll('[data-view]').forEach((b) => { if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (location.hash.slice(1) !== view) history.replaceState(null, '', view === 'queue' ? location.pathname + location.search : '#' + view);
-  document.title = VIEWS[view] + ' | ReplyLive';
+  document.title = VIEWS[view] + (engine.sample ? ' | ReplyLive sample dashboard' : ' | ReplyLive');
   $('mid').scrollTop = 0;
   if (view === 'sent') paintSent();
   if (view === 'queue') queue.layout();
@@ -391,6 +391,6 @@ function keys(e, search) {
     history.replaceState(null, '', location.pathname + location.hash);
   }
   const start = location.hash.slice(1);
-  if (VIEWS[start] && start !== 'queue') go(start); else document.querySelectorAll('[data-view=queue]').forEach((b) => b.setAttribute('aria-current', 'page'));
+  go(VIEWS[start] ? start : 'queue');
   keepUp();
 })();
