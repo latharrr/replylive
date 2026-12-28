@@ -143,7 +143,7 @@ function slide() {
   if (on) document.querySelector('#filters .bar').style.transform = `translateX(${on.offsetLeft}px) scaleX(${on.offsetWidth / 100})`;
 }
 
-function paintSettings() { $('saysBar').firstElementChild.textContent = R.sentence(engine.state.settings); const p = document.querySelector('.thumb-pause'); if (p) { const on = engine.state.settings.automation; p.textContent = on ? 'Pause' : 'Turn on'; p.classList.toggle('on', !on); p.setAttribute('aria-label', on ? 'Pause everything' : 'Turn ReplyLive on'); } }
+function paintSettings() { $('saysBar').firstElementChild.textContent = R.sentence(engine.state.settings); const p = document.querySelector('.thumb-pause'); if (p) { const on = engine.state.settings.automation; p.textContent = on ? 'Pause' : 'Resume'; p.classList.toggle('on', !on); p.setAttribute('aria-label', on ? 'Pause everything' : 'Resume ReplyLive'); } }
 
 function paintLive() {
   const live = engine.state.live;

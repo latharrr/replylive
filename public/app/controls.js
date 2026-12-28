@@ -7,9 +7,11 @@ let uid = 0;
 export const holdButton = (button, done) => {
   // A risky action needs held intent. Works with a pointer, Space or Enter.
   let timer = 0;
+  let byKey;
   const start = (e) => {
     if (e.type === 'keydown' && (e.repeat || !['Enter', ' '].includes(e.key))) return;
-    if (e.type === 'keydown') e.preventDefault();
+    byKey = e.type === 'keydown';
+    if (byKey) e.preventDefault();
     clearTimeout(timer);
     button.classList.add('holding');
     timer = setTimeout(() => { button.classList.remove('holding'); done(); }, 900);
@@ -17,7 +19,9 @@ export const holdButton = (button, done) => {
   const stop = () => { clearTimeout(timer); button.classList.remove('holding'); };
   button.addEventListener('pointerdown', start);
   button.addEventListener('keydown', start);
-  ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur'].forEach((t) => button.addEventListener(t, stop));
+  ['pointerup', 'pointerleave', 'pointercancel', 'keyup'].forEach((t) => button.addEventListener(t, stop));
+  // Safari takes focus off a button that is pressed with a mouse, so losing focus ends only a held key.
+  button.addEventListener('blur', () => byKey && stop());
 };
 
 export function mountControls(root, engine, options) {

@@ -79,7 +79,8 @@ export function mountInfo(root, engine, o) {
     const f = el('<form class="line"><input aria-label="Section name" placeholder="Section name" maxlength="40"><button class="btn" type="submit">Add</button></form>');
     $('.add-s').replaceWith(f);
     f.querySelector('input').focus();
-    const back = () => f.isConnected && f.replaceWith(addButton);
+    let up = true; // taking a focused field away fires focusout, which would land here again
+    const back = () => { if (up) { up = false; f.replaceWith(addButton); } };
     f.addEventListener('submit', (e) => {
       e.preventDefault();
       const t = f.querySelector('input').value.trim().replace(/^#+\s*/, '');
