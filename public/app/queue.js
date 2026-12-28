@@ -170,6 +170,7 @@ export class Queue {
     const at = list.indexOf(this.openId);
     this.openId = list[Math.min(list.length - 1, Math.max(0, at < 0 ? 0 : at + step))];
     this.layout();
+    this.finish(this.root); // J and K are pressed all day, so nothing slides
     this.reveal();
     this.focusOpen();
   }
