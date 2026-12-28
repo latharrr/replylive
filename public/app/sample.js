@@ -10,7 +10,8 @@ const HOUR = 60 * MIN;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const LEAD = 'one';
-export const sampleInfo = (id) => R.SECTIONS.map((title) => ({ title, text: (NICHES[id].info[title] || []).join('\n') }));
+// Their own sections in their own order, then the ones every new box starts with.
+export const sampleInfo = (id) => [...new Set([...Object.keys(NICHES[id].info), ...R.SECTIONS])].map((title) => ({ title, text: (NICHES[id].info[title] || []).join('\n') }));
 const factsOf = (id) => NICHES[id].facts.concat(SHARED);
 const aged = ({ ago, ...item }, now) => Object.assign(item, { at: now - ago * MIN });
 
@@ -105,7 +106,6 @@ export class SampleEngine extends Engine {
     if (!out.grounded) return Object.assign(item, { status: 'fact', question: out.question, section: out.section });
     Object.assign(item, { status: 'ready', draft: out.reply, sources: R.joinSources(out.reply, out.sources), section: out.section });
     if (item.fail) Object.assign(item, { status: 'failed', fail: 0, error: 'sample refusal', errorAt: 'send' });
-    if (start === 'sending') this.flow.hold(item.id, item.draft, R.APPROVED_HOLD, false);
     return item;
   }
 

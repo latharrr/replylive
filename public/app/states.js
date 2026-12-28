@@ -11,7 +11,9 @@ const ctx = (extra) => Object.assign({
   sections: () => engine.state.info.map((s) => s.title), saveFact() {},
 }, extra);
 
-const STATES = [is('t17'), is('t18', { draft: 'Live class raat ' }), is(LEAD), is('t3'), is('t7'), is('t19'), sampleHistory('teaching', now)[0], is('t14')];
+// Nothing on the sample dashboard is going out until someone approves it, so this page puts one on its way itself.
+const going = is('t19', { status: 'sending', sentText: engine.items.get('t19').draft, holdMs: 5000, holdUntil: now + 5000 });
+const STATES = [is('t17'), is('t18', { draft: 'Live class raat ' }), is(LEAD), is('t3'), is('t7'), going, sampleHistory('teaching', now)[0], is('t14')];
 const grid = document.getElementById('grid');
 for (const s of STATES) {
   const box = document.createElement('section');

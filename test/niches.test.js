@@ -17,7 +17,7 @@ const pass = async (t, ms) => { for (let i = 0; i < ms; i += 50) { t.mock.timers
 const BRIEF = {
   teaching: ['Teaching', 'Hinglish', 'youtube', 'live', 'sir notes free hain ya paid?', 'Notes free hain, link description mein hai.'],
   food: ['Food', 'Hindi', 'youtube', 'comment', 'ओवन के बिना बन जाएगा क्या?', 'हाँ, कड़ाही में धीमी आँच पर 35 मिनट लगेंगे।'],
-  travel: ['Travel', 'English', 'instagram', 'dm', 'Which month did you go to Spiti?', 'Late September. The roads were open and the nights were cold.'],
+  travel: ['Travel', 'English', 'instagram', 'dm', 'Which month did you go to Spiti?', 'Late September. Open roads, cold nights.'],
   music: ['Music classes', 'Tamil', 'whatsapp', 'dm', 'ஆன்லைன் வகுப்பு எந்த நாள்?', 'சனிக்கிழமை மாலை 6 மணிக்கு.'],
   shop: ['Small shop', 'Hinglish', 'instagram', 'comment'],
 };
@@ -46,7 +46,38 @@ test('every creator has a full set of messages, and theirs comes first', async (
     assert.strictEqual(engine.items.get(LEAD).draft, NICHES[id].reply);
   }
   const all = new SampleEngine('teaching', sampleItems('teaching', now).concat(sampleHistory('teaching', now)));
-  assert.deepStrictEqual([...new Set([...all.items.values()].map((i) => i.status))].sort(), ['blocked', 'drafting', 'fact', 'failed', 'new', 'ready', 'sending', 'sent']);
+  assert.deepStrictEqual([...new Set([...all.items.values()].map((i) => i.status))].sort(), ['blocked', 'drafting', 'fact', 'failed', 'new', 'ready', 'sent']);
+  assert.match(open('app/states.js'), /status: 'sending'/); // the eighth state is on the states page
+});
+
+test('nothing goes out until someone approves it', async (t) => {
+  clock(t);
+  const { NICHES, SampleEngine, sampleItems, LEAD } = await modules;
+  for (const id of Object.keys(NICHES)) {
+    const engine = new SampleEngine(id, sampleItems(id, Date.now()));
+    const out = () => [...engine.items.values()].filter((i) => i.status === 'sending' || i.status === 'sent').map((i) => i.id);
+    assert.deepStrictEqual(out(), [], id);
+    await pass(t, 20000);
+    assert.deepStrictEqual(out(), [], id);
+    await engine.run(LEAD, 'approve', { text: engine.items.get(LEAD).draft });
+    assert.deepStrictEqual(out(), [LEAD], id);
+  }
+});
+
+test('the five cards show five different waits', async () => {
+  const { NICHES } = await modules;
+  const waits = Object.values(NICHES).map((n) => R.why({ kind: n.kind, channel: n.channel, at: 0, lastAt: 0 }, n.ago * 60000).text);
+  assert.strictEqual(new Set(waits).size, waits.length, waits.join());
+});
+
+test('every fact names a section that is in that creator’s box', async () => {
+  const { NICHES, sampleInfo } = await modules;
+  for (const [id, n] of Object.entries(NICHES)) {
+    const titles = sampleInfo(id).map((s) => s.title);
+    n.facts.forEach((f) => assert.ok(titles.includes(f.section), `${id}: ${f.section}`));
+    n.facts.filter((f) => f.finds).forEach((f) => assert.ok(n.info[f.section].some((line) => f.finds.test(line)), `${id}: no line for "${f.question}" under ${f.section}`));
+    assert.ok(n.info['About me'].every((line) => !/naraz|unhappy|नाराज़|class monday|batch|spiti|ओवन|வகுப்பு:/i.test(line)), id);
+  }
 });
 
 test('every reply is written from a line in that creator’s information box', async (t) => {
