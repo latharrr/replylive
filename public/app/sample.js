@@ -2,6 +2,7 @@
 // It runs the real rules and the real flow, and it really reads the information box.
 import { Engine } from './engine.js';
 import { NICHES, SHARED, CLOSER, OPENER } from './niches.js';
+import { LANGS } from './languages.js';
 
 const R = window.Rules;
 const Flow = window.Flow;
@@ -19,7 +20,8 @@ const aged = ({ ago, ...item }, now) => Object.assign(item, { at: now - ago * MI
 const shorter = (s) => (OPENER.test(s) ? s.replace(OPENER, '').replace(/^./u, (c) => c.toUpperCase()) : s.replace(/^(.+?)[,.।] .*(.)$/u, '$1$2'));
 
 export function sampleDraft(item, o) {
-  const i = Math.max(0, R.LANGS.indexOf(o.lang || R.detectLang(item.text)));
+  const at = LANGS.indexOf(o.lang || R.detectLang(item.text));
+  const i = at < 0 ? LANGS.indexOf('English') : at;
   const cut = /short/i.test(o.instruction || '') ? shorter : (s) => s;
   const lines = R.parseInfo(o.info).flatMap((s) => s.text.split('\n').map((line) => ({ section: s.title, line })));
   const hits = o.facts.filter((f, k) => f.asks.test(f.not ? item.text.replace(f.not, '') : item.text) && o.facts.findIndex((x) => x.question === f.question) === k);

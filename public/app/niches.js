@@ -4,6 +4,7 @@
 // A fact is one thing viewers ask. `asks` finds the question, `finds` the line in the information box that
 // answers it, and `say` writes the reply in Hinglish, Hindi, English and Tamil. A fact with no `finds` is not
 // in the box, so ReplyLive has to ask for it.
+import { TAMIL } from './languages.js';
 
 const MONTHS = {
   January: ['जनवरी', 'ஜனவரி'], February: ['फ़रवरी', 'பிப்ரவரி'], March: ['मार्च', 'மார்ச்'], April: ['अप्रैल', 'ஏப்ரல்'], // REVIEW month names
@@ -422,6 +423,15 @@ export const NICHES = {
     merge: ['p2', 'p3', 'p4', 'p6', 'p9'], charge: ['p8', 'p5', 'p6'], board: ['p2', 'p3', 'p4', 'p9'],
   },
 };
+
+if (!TAMIL) {
+  delete NICHES.music;
+  const instead = { t15: 't10', f10: 'f9', v11: 'v9', p6: 'p7' }; // the Tamil viewers, and who takes their row
+  for (const n of Object.values(NICHES)) {
+    n.queue = n.queue.filter((i) => !instead[i.id]);
+    for (const list of ['merge', 'charge', 'board']) n[list] = n[list].map((id) => instead[id] || id);
+  }
+}
 
 // Asked of every creator, whatever they make.
 export const SHARED = [

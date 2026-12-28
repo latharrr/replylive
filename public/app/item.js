@@ -1,5 +1,7 @@
 // The living reply: one activity item, one element, from arrival to sent.
 // Nothing here is rebuilt when the state changes. Parts are shown, hidden and moved.
+import { LANGS } from './languages.js';
+
 const R = window.Rules;
 
 const MARK = {
@@ -117,7 +119,7 @@ export function createItem(item, ctx) {
       </form>
       <div class="reply">
         <div class="reply-top"><span id="r${n}" class="reply-l">Reply</span>
-          <span class="lang"><select aria-label="Reply language">${R.LANGS.map((l) => `<option>${l}</option>`).join('')}</select><span class="lang-t" aria-hidden="true"></span></span>
+          <span class="lang"><select aria-label="Reply language">${[...new Set([...LANGS, it.lang || 'English'])].map((l) => `<option>${l}</option>`).join('')}</select><span class="lang-t" aria-hidden="true"></span></span>
           <span class="count" aria-live="polite"></span></div>
         <div class="draft" role="textbox" aria-multiline="true" aria-labelledby="r${n}" dir="auto" data-empty="Write your reply"></div>
       </div>
@@ -335,7 +337,7 @@ export function createItem(item, ctx) {
     show(w.save, !!f && s === 'ready');
     if (f && s === 'ready') {
       const sel = w.save.querySelector('select');
-      if (!sel.options.length) { sel.innerHTML = ctx.sections().map((t) => `<option>${esc(t)}</option>`).join(''); sel.value = f.section || 'About me'; }
+      if (!sel.options.length) { sel.innerHTML = ctx.sections().map((t) => `<option>${esc(t)}</option>`).join(''); sel.value = f.section; if (!sel.value) sel.value = 'About me'; }
     }
     show(w.more, node.classList.contains('long') && !node.classList.contains('whole'));
   }

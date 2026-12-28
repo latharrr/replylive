@@ -9,6 +9,6 @@
     "test": "node --test test/*.test.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": "^20.19.0 || >=22.7.0"
   }
 }

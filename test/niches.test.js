@@ -3,7 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const R = require('../public/app/rules');
 globalThis.window = { Rules: R, Flow: require('../public/app/flow') };
@@ -109,12 +111,38 @@ test('?for= names the creator, and anything else is Teaching', async () => {
   assert.deepStrictEqual(['?for=food', '?x=1&for=shop', '', '?for=', '?for=cars', '?for=constructor'].map(nicheIn), ['food', 'shop', 'teaching', 'teaching', 'teaching', 'teaching']);
 });
 
-test('the page offers the same five, starting with Teaching', async () => {
+test('before the script runs, the headline already speaks for Teaching', async () => {
   const { NICHES } = await modules;
-  const html = open('index.html');
-  const tabs = [...html.matchAll(/<input[^>]*name="for"[^>]*value="(\w+)"([^>]*)>\s*<span>([^<]+)/g)].map((m) => [m[1], m[3], /checked/.test(m[2])]);
-  assert.deepStrictEqual(tabs, Object.entries(NICHES).map(([id, n]) => [id, n.tab, id === 'teaching']));
-  assert.deepStrictEqual([...html.matchAll(/data-lang>([^<]+)/g)].map((m) => m[1]), ['Hinglish', 'Hinglish']);
+  assert.strictEqual(Object.keys(NICHES)[0], 'teaching');
+  const words = [...open('index.html').matchAll(/data-lang>([^<]+)/g)].map((m) => m[1]);
+  assert.deepStrictEqual(words, [NICHES.teaching.language, NICHES.teaching.language]);
+});
+
+test('one switch hides Tamil, and no row goes missing', async (t) => {
+  clock(t);
+  const TAMIL = /\p{Script=Tamil}|tamil/iu;
+  const on = await modules;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'no-tamil-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  for (const f of ['languages.js', 'niches.js', 'sample.js', 'engine.js']) fs.writeFileSync(path.join(dir, f), open('app/' + f).replace('TAMIL = true', 'TAMIL = false'));
+  const load = (f) => import(pathToFileURL(path.join(dir, f)));
+  const off = Object.assign({}, await load('languages.js'), await load('niches.js'), await load('sample.js'));
+
+  assert.deepStrictEqual(Object.keys(off.NICHES), Object.keys(on.NICHES).filter((id) => id !== 'music'));
+  assert.strictEqual(off.nicheIn('?for=music'), 'teaching');
+  assert.deepStrictEqual(off.LANGS, R.LANGS.filter((l) => !TAMIL.test(l)));
+  for (const [id, n] of Object.entries(off.NICHES)) {
+    const engine = new off.SampleEngine(id, off.sampleItems(id, Date.now()));
+    const seen = [...engine.items.values(), ...n.arrivals, ...off.sampleHistory(id, Date.now()), ...off.LANGS.flatMap((lang) => n.queue.map((i) => off.sampleDraft(i, { lang, facts: engine.facts, info: R.serializeInfo(engine.state.info) })))];
+    assert.doesNotMatch(JSON.stringify([seen, engine.state, n.tab, n.language]), TAMIL, id);
+    assert.ok(n.queue.length + 1 >= (id === 'teaching' ? 14 : 8), id);
+    for (const list of ['merge', 'charge', 'board']) {
+      assert.strictEqual(new Set(n[list]).size, on.NICHES[id][list].length, id + ' ' + list);
+      n[list].forEach((i) => assert.ok(engine.items.has(i), `${id} ${list} ${i}`));
+    }
+  }
+  const { reply } = off.sampleDraft({ text: 'நோட்ஸ் எங்கே கிடைக்கும்?' }, { facts: off.NICHES.teaching.facts, info: R.serializeInfo(off.sampleInfo('teaching')) });
+  assert.match(reply, /^The notes are free/); // a visitor can still type it
 });
 
 test('changing creator in the middle of a send sends nothing', async (t) => {

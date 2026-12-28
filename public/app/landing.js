@@ -112,6 +112,8 @@ function tell(next) {
   });
 })();
 
+$('makes').lastElementChild.innerHTML = Object.entries(NICHES).map(([id, n]) => `<label><input type="radio" name="for" value="${id}" autocomplete="off"><span>${n.tab}</span></label>`).join('');
+
 /* The words around the card, and the way to the same creator's dashboard. */
 filled(() => {
   document.querySelectorAll('[data-lang]').forEach((w) => { w.textContent = NICHES[niche].language; });
