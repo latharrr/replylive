@@ -77,6 +77,18 @@ test.before(async () => {
 });
 test.after(() => { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
 
+test('search engines get robots, a sitemap and one address, and unknown pages are a 404', async () => {
+  const get = async (p) => { const r = await fetch(base + p); return { status: r.status, type: r.headers.get('content-type'), text: await r.text() }; };
+  const robots = await get('/robots.txt');
+  assert.match(robots.type, /^text\/plain/);
+  assert.match(robots.text, /^Sitemap: https:\/\/app\.143\.lat\/sitemap\.xml$/m);
+  const map = await get('/sitemap.xml');
+  assert.match(map.type, /^application\/xml/);
+  const home = map.text.match(/<loc>(.+?)<\/loc>/)[1];
+  assert.ok((await get('/')).text.includes(`<link rel="canonical" href="${home}">`));
+  assert.equal((await get('/no-such-page')).status, 404);
+});
+
 test('signed out calls get 401, and nobody can touch another account', async () => {
   assert.equal((await fetch(base + '/api/app')).status, 401);
   assert.equal((await fetch(base + '/api/app/item/evt_o1', { method: 'POST' })).status, 401);
