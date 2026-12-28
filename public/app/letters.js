@@ -8,7 +8,7 @@ const FACES = [
 ];
 const asked = new Map();
 
-export function inView() {
+function inView() {
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const box = new Range();
   let text = '';
@@ -30,12 +30,12 @@ async function load([has, file, unicodeRange]) {
   return fade.updateCallbackDone;
 }
 
-export const letters = (text) => Promise.all(FACES.filter(([has]) => has.test(text)).map((f) => {
+const letters = (text) => Promise.all(FACES.filter(([has]) => has.test(text)).map((f) => {
   if (!asked.has(f)) asked.set(f, load(f).catch(() => {})); // offline: the device's letters stay
   return asked.get(f);
 }));
 
-/* For the dashboard, where messages arrive at any time. Whatever may be in any language there is marked dir=auto. */
+// For real messages, which arrive at any time and in any language. Whatever may be in any language is marked dir=auto.
 export function keepUp() {
   const look = () => letters([...document.querySelectorAll('[dir=auto]')].map((n) => n.textContent).join());
   new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true });

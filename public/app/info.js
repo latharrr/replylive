@@ -1,7 +1,6 @@
 // The information box: a page you write on, with a place to try a question beside it.
-import { el, esc, createItem, calm, matches } from './item.js';
+import { el, esc, createItem, calm, matches, TAG } from './item.js';
 import { holdButton } from './controls.js';
-import { TAG } from './languages.js';
 
 const R = window.Rules;
 const MAX = 20000;
@@ -38,7 +37,7 @@ export function mountPaper(root, sections, onEdit) {
 
 export function mountTry(root, engine, lit) {
   root.append(el(`<div class="try"><h2>Try a question</h2><p>Type what a viewer might ask. Nothing is sent.</p>
-    <form class="line"><input aria-label="A question a viewer might ask" placeholder="price kya hai?" dir="auto" autocomplete="off"><button class="btn" type="submit">Try</button></form><div class="answer" role="list" aria-live="polite"></div></div>`));
+    <form class="line"><input aria-label="A question a viewer might ask" placeholder="How much does it cost?" dir="auto" autocomplete="off"><button class="btn" type="submit">Try</button></form><div class="answer" role="list" aria-live="polite"></div></div>`));
   const box = root.querySelector('.answer');
   const input = root.querySelector('.try input');
   let run = 0;

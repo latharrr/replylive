@@ -15,7 +15,7 @@ const QUESTIONS = [
   ['How should brands contact you?', 'Collabs'],
 ];
 const EXAMPLES = [
-  { id: 'ex1', channel: 'instagram', kind: 'comment', name: 'Example viewer 1', text: 'price kya hai?' },
+  { id: 'ex1', channel: 'instagram', kind: 'comment', name: 'Example viewer 1', text: 'How much does it cost?' },
   { id: 'ex2', channel: 'whatsapp', kind: 'dm', name: 'Example viewer 2', text: 'Hi, we are a small brand and would love to do a collab. Who do we write to?' },
   { id: 'ex3', channel: 'youtube', kind: 'comment', name: 'Example viewer 3', text: 'Which camera do you use?' },
 ];

@@ -16,11 +16,9 @@
 <link rel="modulepreload" href="/app/info.js">
 <link rel="modulepreload" href="/app/first.js">
 <link rel="modulepreload" href="/app/engine.js">
-<link rel="modulepreload" href="/app/languages.js">
-<link rel="modulepreload" href="/app/letters.js">
 <script>
   // The address already says which data this page will need, so fetch it with the rest.
-  for (const f of location.pathname.startsWith('/dashboard') ? ['live'] : ['sample', 'niches']) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: `/app/${f}.js` }));
+  for (const f of location.pathname.startsWith('/dashboard') ? ['live', 'letters'] : ['sample']) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: `/app/${f}.js` }));
 </script>
 </head>
 <body>

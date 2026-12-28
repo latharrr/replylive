@@ -1,37 +1,30 @@
 <!DOCTYPE html>
-<html lang="en-IN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ReplyLive: answer Instagram, WhatsApp and YouTube from one queue</title>
-<meta name="description" content="ReplyLive drafts replies to your Instagram, WhatsApp and YouTube messages, using only what you told it. You approve every reply before it goes out, unless you turn that off.">
+<title>ReplyLive: replies for Instagram, WhatsApp and YouTube</title>
+<meta name="description" content="ReplyLive drafts answers to your Instagram, WhatsApp and YouTube messages. You approve and send.">
 <meta name="theme-color" content="#F3F4F2">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ReplyLive">
-<meta property="og:title" content="They ask in Hinglish. You answer in Hinglish.">
-<meta property="og:description" content="Drafts for your Instagram, WhatsApp and YouTube messages, using only what you told it. You approve every reply before it goes out, unless you turn that off.">
+<meta property="og:title" content="Your replies, already written.">
+<meta property="og:description" content="ReplyLive drafts answers to your Instagram, WhatsApp and YouTube messages. You approve and send.">
 <meta property="og:url" content="https://app.143.lat/">
 <meta property="og:image" content="https://app.143.lat/app/social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="They ask in Hinglish. You answer in Hinglish. Below it, a viewer asks if the notes are free and ReplyLive has drafted the answer.">
+<meta property="og:image:alt" content="Your replies, already written. Beside it, someone asks which camera you use and the answer is drafted.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://app.143.lat/">
 <link rel="icon" href="/app/mark.svg" type="image/svg+xml">
 <link rel="preload" href="/app/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app/reply.css">
-<link rel="stylesheet" href="/app/app.css">
 <link rel="stylesheet" href="/app/landing.css">
 <link rel="modulepreload" href="/app/item.js">
 <link rel="modulepreload" href="/app/queue.js">
-<link rel="modulepreload" href="/app/controls.js">
-<link rel="modulepreload" href="/app/info.js">
 <link rel="modulepreload" href="/app/sample.js">
-<link rel="modulepreload" href="/app/niches.js">
 <link rel="modulepreload" href="/app/engine.js">
-<link rel="modulepreload" href="/app/languages.js">
-<link rel="modulepreload" href="/app/fate.js">
-<link rel="modulepreload" href="/app/letters.js">
 </head>
 <body>
 <a class="sr" href="#main">Skip to main content</a>
@@ -40,79 +33,37 @@
   <a class="btn" href="/signin">Sign in</a>
 </header>
 <main id="main">
-  <div class="story" id="story">
-    <svg class="thread" id="wire" aria-hidden="true"><path pathLength="1"/></svg>
-    <section class="hero">
-      <h1><span>They ask in</span> <span><span data-lang>Hinglish</span>.</span> <span>You answer in</span> <span><span data-lang>Hinglish</span>.</span></h1>
-      <div class="hero-side">
-        <p>ReplyLive drafts replies to your Instagram, WhatsApp and YouTube messages. You approve every reply before it goes out, unless you turn that off.</p>
-        <div class="hero-do"><a class="btn ink" href="/signin">Connect a channel</a><a class="btn" href="/demo">Try the sample dashboard</a></div>
-        <fieldset class="makes" id="makes"><legend>What do you make?</legend><div></div></fieldset>
-      </div>
-    </section>
-    <div class="lane"><div class="trip" id="trip"><div class="lead" id="one"></div><p class="aside" id="oneNote">This card works. The message is made up, so press anything you like and nothing leaves this page.</p></div></div>
-    <section class="merge">
-      <div class="merge-words"><h2>One list for all three channels</h2>
-        <p>Live questions come first, then replies close to their time limit, then whoever has waited longest.</p></div>
-      <div class="marks" id="marks"></div>
-      <div class="rows" id="rows" inert></div>
-    </section>
-  </div>
-
-  <section class="speak">
-    <h2><span id="speakQ" dir="auto"></span> <span id="speakN"></span></h2>
-    <p>ReplyLive answers in the one your viewer used. You can pick another on any reply.</p>
-    <dl id="tongues"></dl>
-  </section>
-
-  <section class="charge">
-    <h2>You decide what goes out</h2>
-    <div class="charge-lane"><div class="rows" id="row3" inert></div><p class="fate" aria-live="polite"><span id="fate">What happens to this message if you turn something off or add a topic? These controls work, so try one.</span></p><div class="lead" id="card3"></div></div>
-    <div class="charge-side"><div class="slab" id="panel3"></div></div>
-  </section>
-
-  <section class="only"><h2>If the answer is not in your information box, ReplyLive asks you and writes nothing.</h2></section>
-
-  <section class="knows" id="knows">
-    <div class="knows-side">
-      <h2>It only knows what you told it</h2>
-      <p>This is a page you write. Change the highlighted line and the reply changes too. Delete it and ReplyLive asks you.</p>
-      <div class="said" aria-live="polite"><p id="saidTo"></p><div id="said"></div></div>
-    </div>
-    <div class="knows-page"><div class="paper" id="paper4"></div></div>
-    <svg class="thread" id="thread" aria-hidden="true"><path pathLength="1"/></svg>
-  </section>
-
-  <section class="build" id="build">
-    <div class="build-stage">
-      <div class="build-words"><h2>The dashboard opens with what needs you</h2><p><span class="keys">J and K move, Enter approves. </span><a href="/demo">Try it with sample messages</a></p></div>
-      <div class="build-fit"><div class="board" id="board" inert>
-        <div class="layer base"></div>
-        <div class="layer l-side side"><span class="logo"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="2.6" pathLength="96" stroke-dasharray="72 24" transform="rotate(-90 10 10)"/><circle cx="10" cy="10" r="2.8" fill="currentColor"/></svg><span>ReplyLive</span></span><div class="tabs"><span class="tab" aria-current="page">Queue</span><span class="tab">Sent</span><span class="tab">Information box</span></div><div class="side-accounts"><h2>Accounts</h2><div id="accounts5"></div></div></div>
-        <div class="layer l-queue"><h3 id="head5"></h3><div class="lead" id="queue5"></div></div>
-        <div class="layer l-controls" id="panel5"></div>
-      </div></div>
-    </div>
-  </section>
-
-  <section class="asked">
-    <h2>Questions</h2>
+  <section class="pair hero">
     <div>
-      <details><summary>Can it send something I have not seen?</summary><p>Only if you allow it. Approval first is on from the start, so every reply waits for you. If you turn it off, each new reply still waits 10 seconds with an Undo button, and it only goes out if it comes from a line in your information box.</p></details>
-      <details><summary>What if it does not know the answer?</summary><p>It asks you one short question and writes nothing until you answer. You can save your answer so it knows next time.</p></details>
-      <details><summary>What about refunds, or anything I want to handle myself?</summary><p>Add it under Never answer. When ReplyLive recognises that topic, the message comes to you with an empty reply box and no draft. People spell things in many ways, so it can miss one. Check for yourself, above all when Approval first is off.</p></details>
+      <h1>Your replies, already written.</h1>
+      <p>ReplyLive drafts answers to your Instagram, WhatsApp and YouTube messages. You approve and send.</p>
+      <div class="do"><a class="btn ink" href="/signin">Connect a channel</a><a class="btn" href="/demo">Try the demo</a></div>
     </div>
-    <div>
-      <details><summary>Does it reply in the script my viewer used?</summary><p>Yes. Hinglish in Roman letters stays in Roman letters, and Hindi in Devanagari stays in Devanagari. You can pick another language on any reply.</p></details>
-      <details><summary>Which accounts can I connect?</summary><p>An Instagram professional account, a WhatsApp Business number and a YouTube channel. You sign in on Meta’s or Google’s own page, so ReplyLive never sees your password.</p></details>
-      <details><summary>Why do some replies show a time limit?</summary><p>Instagram and WhatsApp let a business answer a direct message for 24 hours after the person last wrote. ReplyLive shows how much time is left when the 24 hours are almost over.</p></details>
-    </div>
+    <div class="card" id="card"><div id="one"></div></div>
   </section>
 
-  <section class="close">
-    <div><h2>Try a sample queue before you connect your own channels.</h2>
-      <a class="btn" href="/demo">Try the sample dashboard</a></div>
-    <div id="card6" inert></div>
+  <section>
+    <h2>Every message in one place.</h2>
+    <div class="board"><iframe src="/demo" title="The demo dashboard" loading="lazy" inert></iframe><a href="/demo" aria-label="Try the demo"></a></div>
+  </section>
+
+  <section class="pair">
+    <h2>Nothing surprising goes out.</h2>
+    <ul>
+      <li>Approval is on from the start.</li>
+      <li>Answers come only from what you tell it.</li>
+      <li>Block any topic you want to handle yourself.</li>
+    </ul>
+  </section>
+
+  <section>
+    <dl>
+      <div class="pair"><dt>Can it send without me?</dt><dd>Only if you turn approval off. Each reply then waits 10 seconds so you can undo it.</dd></div>
+      <div class="pair"><dt>What if it doesn't know the answer?</dt><dd>It asks you and writes nothing until you answer.</dd></div>
+      <div class="pair"><dt>Which accounts can I connect?</dt><dd>Instagram professional accounts, WhatsApp Business numbers and YouTube channels.</dd></div>
+      <div class="pair"><dt>Which languages does it reply in?</dt><dd>English, Hindi, Hinglish and Tamil. It follows the viewer's message.</dd></div>
+    </dl>
+    <div class="pair ready"><h2>Ready when you are.</h2><div><a class="btn ink" href="/signin">Connect a channel</a></div></div>
   </section>
 </main>
 <footer class="foot">

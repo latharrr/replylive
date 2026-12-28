@@ -1,10 +1,9 @@
 // Every state of the activity item on one page, built from the same component the queue uses.
 import { createItem } from './item.js';
 import { SampleEngine, sampleItems, sampleHistory, LEAD } from './sample.js';
-import { keepUp } from './letters.js';
 
 const now = Date.now();
-const engine = new SampleEngine('teaching', sampleItems('teaching', now));
+const engine = new SampleEngine(sampleItems(now));
 const is = (id, extra) => Object.assign({}, engine.items.get(id), extra);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ctx = (extra) => Object.assign({
@@ -12,9 +11,15 @@ const ctx = (extra) => Object.assign({
   sections: () => engine.state.info.map((s) => s.title), saveFact() {},
 }, extra);
 
-// Nothing on the sample dashboard is going out until someone approves it, so this page puts one on its way itself.
-const going = is('t19', { status: 'sending', sentText: engine.items.get('t19').draft, holdMs: 5000, holdUntil: now + 5000 });
-const STATES = [is('t17'), is('t18', { draft: 'Live class raat ' }), is(LEAD), is('t3'), is('t7'), going, sampleHistory('teaching', now)[0], is('t14')];
+// The sample dashboard holds only messages that wait for someone, so this page makes the other states itself.
+const STATES = [
+  is('s9', { status: 'new', draft: null, sources: [] }),
+  is('s8', { status: 'drafting', draft: 'DaVinci Resolve. ', sources: [] }),
+  is(LEAD), is('s5'), is('s7'),
+  is('s4', { status: 'sending', sentText: engine.items.get('s4').draft, holdMs: 5000, holdUntil: now + 5000 }),
+  sampleHistory(now)[0],
+  is('s3', { status: 'failed', errorAt: 'send', error: 'sample refusal' }),
+];
 const grid = document.getElementById('grid');
 for (const s of STATES) {
   const box = document.createElement('section');
@@ -50,4 +55,3 @@ async function play() {
 }
 document.getElementById('play').addEventListener('click', play);
 play();
-keepUp();

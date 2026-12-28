@@ -42,7 +42,7 @@ export class Queue {
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; this.layout(true); }); };
     (this.scroller || window).addEventListener('scroll', onScroll, { passive: true });
     addEventListener('resize', onScroll);
-    this.off = this.engine.on((type, id) => { if (type === 'item') this.changed(id); else if (type === 'reset') this.reset(); else if (type === 'niche') this.clear(); });
+    this.off = this.engine.on((type, id) => { if (type === 'item') this.changed(id); else if (type === 'reset') this.reset(); });
     this.clock = setInterval(() => { this.rows.forEach((r) => r.tick()); this.onChange(); }, 15000);
     this.reset();
     this.swipes();
@@ -59,18 +59,6 @@ export class Queue {
     if (!list.includes(this.openId)) this.openId = (this.order.length && this.openFirst !== false && list[0]) || null;
     this.layout();
     this.onChange();
-  }
-
-  // The sample changed hands: every message is another creator's, so nothing half done is carried over.
-  clear() {
-    clearTimeout(this.hold);
-    this.hold = 0;
-    this.jump = this.openId = this.lastUndo = this.returning = null;
-    this.trail = [];
-    this.rows.forEach((r) => this.watch.unobserve(r.body));
-    [this.rows, this.heights, this.picked, this.ctx.edits, this.ctx.facts].forEach((x) => x.clear());
-    this.root.replaceChildren();
-    this.reset();
   }
 
   changed(id) {

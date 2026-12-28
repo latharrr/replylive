@@ -1,9 +1,8 @@
-import { el, esc, mark, createItem, calm, EASE } from './item.js';
+import { el, esc, mark, createItem, calm, toast, EASE } from './item.js';
 import { Queue } from './queue.js';
 import { mountControls, holdButton } from './controls.js';
 import { mountInfo } from './info.js';
 import { mountFirstRun, ACCESS } from './first.js';
-import { keepUp } from './letters.js';
 
 const R = window.Rules;
 const $ = (id) => document.getElementById(id);
@@ -20,16 +19,15 @@ const small = matchMedia('(max-width: 820px)');
 
 // ---------------------------------------------------------------- which engine
 async function boot() {
-  if (document.documentElement.dataset.live || location.pathname.startsWith('/dashboard')) return (await import('./live.js')).connect();
-  const [s, { nicheIn }] = await Promise.all([import('./sample.js'), import('./niches.js')]);
-  const id = nicheIn(location.search);
-  document.querySelector('a.logo').href = '/?for=' + id;
+  if (document.documentElement.dataset.live || location.pathname.startsWith('/dashboard')) {
+    import('./letters.js').then((m) => m.keepUp()); // Hindi and Tamil letters, only where real messages are
+    return (await import('./live.js')).connect();
+  }
+  const s = await import('./sample.js');
   const n = Math.min(5000, Number(query.get('n')) || 0);
   const now = Date.now();
   const first = query.has('first');
-  const engine = new s.SampleEngine(id, first ? [] : (n ? s.manyItems(id, n) : s.sampleItems(id, now)).concat(s.sampleHistory(id, now)), { live: !first && !n && !query.has('calm'), arrivals: !first && !query.has('calm'), first });
-  if (query.has('empty')) engine.items.clear();
-  return engine;
+  return new s.SampleEngine(first || query.has('empty') ? [] : (n ? s.manyItems(n) : s.sampleItems(now)).concat(s.sampleHistory(now)), first);
 }
 
 let engine;
@@ -38,20 +36,7 @@ let info;
 let controls;
 let view = 'queue';
 
-// ---------------------------------------------------------------- toast and announcements
-let toastTimer;
-function toast(text, undo) {
-  const t = $('toast');
-  clearTimeout(toastTimer);
-  t.replaceChildren(el(`<span>${esc(text)}</span>`));
-  if (undo) {
-    const b = el('<button class="text" type="button">Undo</button>');
-    b.addEventListener('click', () => { t.hidden = true; undo(); });
-    t.append(b);
-  }
-  t.hidden = false;
-  toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
-}
+// ---------------------------------------------------------------- announcements
 let sayTimer;
 const saying = [];
 function say(text) {
@@ -345,7 +330,7 @@ function keys(e, search) {
 
   queue = new Queue({ root: $('queue'), scroller: $('mid'), engine, onChange: () => { if (queue) { paintHead(); paintSent(); if (controls) controls.recount(); } }, onToast: toast, say });
   window.replyliveQueue = queue;
-  if (engine.sample) { queue.trail = [...engine.items.values()].filter((i) => i.status === 'sending').map((i) => i.id); queue.layout(); } // one reply is already on its way out
+
   controls = mountControls($('controls'), engine, { onToast: toast, needing: () => needing().length });
   document.querySelector('.controls-rest').append(document.querySelector('.panel-accounts'));
   info = mountInfo($('view-info'), engine, { icon: ICON.info, toast });
@@ -392,5 +377,4 @@ function keys(e, search) {
   }
   const start = location.hash.slice(1);
   go(VIEWS[start] ? start : 'queue');
-  keepUp();
 })();

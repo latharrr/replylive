@@ -117,8 +117,7 @@ export function mountControls(root, engine, options) {
     $('.suggest').innerHTML = more.length ? '<span>Suggestions:</span> ' + more.map((t) => `<button class="text" type="button" data-topic="${esc(t)}">${esc(t)}</button>`).join(' ') : '';
   }
   engine.on((type) => {
-    if (type === 'niche') { confirm.hidden = true; $('.caught').textContent = ''; }
-    if (type === 'settings' || type === 'reset' || type === 'niche') paint();
+    if (type === 'settings' || type === 'reset') paint();
     recount();
   });
   paint();

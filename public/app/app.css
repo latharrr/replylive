@@ -3,8 +3,6 @@ html, body { height: 100%; }
 body { overflow: hidden; }
 .app { display: grid; grid-template-columns: 208px minmax(0, 1fr) 320px; height: 100dvh; }
 .side { display: flex; flex-direction: column; min-height: 0; padding: 20px 12px 16px; border-right: 1px solid var(--line); overflow: auto; }
-.logo { display: flex; align-items: center; gap: 9px; padding: 0 10px; font-size: var(--t18); font-weight: 700; letter-spacing: -0.01em; text-decoration: none; }
-.logo svg { width: 22px; height: 22px; flex: none; }
 .tabs { display: grid; gap: 2px; margin-top: 26px; }
 .tab { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--r-ctl); background: none; text-align: left; font-weight: 500; color: var(--ink-soft); }
 .tab svg, .title-i svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -70,10 +68,6 @@ body { overflow: hidden; }
 .notice button { margin: 0 0 0 auto !important; }
 .picking { display: flex; align-items: center; gap: 8px; }
 
-.toast { position: fixed; z-index: 30; left: 50%; bottom: 24px; translate: -50% 0; display: flex; align-items: center; gap: 14px; width: max-content; max-width: min(520px, 100vw - 32px); min-height: 48px; padding: 8px 18px; border-radius: var(--r-ctl); background: var(--ink); color: #fff; animation: rise 200ms var(--in); }
-.toast button.text { color: #fff; text-decoration-color: currentColor; }
-.toast button.text:hover { background: #34383E; }
-@keyframes rise { from { transform: translateY(12px); opacity: 0; } }
 
 dialog { width: min(460px, 100vw - 32px); padding: 24px; border: 0; border-radius: var(--r-ctl); color: inherit; box-shadow: 0 30px 80px -20px rgb(23 25 28 / 0.5); }
 dialog::backdrop { background: rgb(23 25 28 / 0.28); }
