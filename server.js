@@ -3,6 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 const { loadEnv, env, required } = require('./lib/env');
 loadEnv();
@@ -618,7 +619,12 @@ function serveStatic(req, res, urlPath) {
   const ext = path.extname(full).toLowerCase();
   const headers = { 'content-type': MIME[ext] || 'application/octet-stream' };
   headers['cache-control'] = ext === '.woff2' ? 'public, max-age=31536000' : 'no-cache';
-  send(res, 200, fs.readFileSync(full), headers);
+  let body = fs.readFileSync(full);
+  if (/^(text|application)\//.test(headers['content-type'])) {
+    headers.vary = 'accept-encoding';
+    if (/\bgzip\b/.test(req.headers['accept-encoding'])) { body = zlib.gzipSync(body); headers['content-encoding'] = 'gzip'; }
+  }
+  send(res, 200, body, headers);
   return true;
 }
 
