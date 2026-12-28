@@ -95,6 +95,18 @@ test('search engines get robots, a sitemap and one address, and unknown pages ar
   assert.equal((await get('/app/social.png')).type, 'image/png');
 });
 
+test('the legal pages open without signing in, and every footer links to them', async () => {
+  const get = async (p) => { const r = await fetch(base + p); return { status: r.status, text: await r.text() }; };
+  const footers = [await get('/'), await get('/signin'), await get('/no-such-page')];
+  for (const [path, title] of [['/privacy', 'Privacy policy'], ['/terms', 'Terms of service'], ['/data-deletion', 'Delete your data']]) {
+    const page = await get(path);
+    assert.equal(page.status, 200);
+    assert.ok(page.text.includes(`<h1>${title}</h1>`), path);
+    for (const f of footers) assert.ok(f.text.includes(`href="${path}"`), path);
+  }
+  assert.match((await get('/privacy')).text, /uses YouTube API Services/);
+});
+
 test('signed out calls get 401, and nobody can touch another account', async () => {
   assert.equal((await fetch(base + '/api/app')).status, 401);
   assert.equal((await fetch(base + '/api/app/item/evt_o1', { method: 'POST' })).status, 401);
@@ -208,6 +220,16 @@ test('the information box saves, and a question can be tried', async () => {
     assert.match(html, /<html/, p);
     assert.ok(!html.includes('bad<b>'));
   }
+});
+
+test('a draft that promises to send something later becomes a question, unless the creator said it', () => {
+  const read = (reply, o) => ai.parseDraft(JSON.stringify({ topic: null, grounded: true, reply, sources: [] }), Object.assign({ info: '' }, o));
+  assert.equal(read('I\u2019ll send you the details soon.').grounded, false);
+  const promise = read('I will send you the details soon.');
+  assert.equal(promise.grounded, false);
+  assert.match(promise.question, /^The draft promised to send something later/);
+  assert.equal(read('I will send the list on Friday.', { fact: "Say I'll send the list on Friday" }).grounded, true);
+  assert.equal(read('A Sony ZV-E10 with a 16 mm lens.').grounded, true);
 });
 
 test('half written model output never leaks, and praise is recognised', () => {

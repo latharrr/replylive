@@ -6,7 +6,7 @@ const R = window.Rules;
 export const ACCESS = {
   instagram: 'Asks to read comments and DMs on your account, so they can appear here, and to reply when you approve. ReplyLive never sees your password.',
   whatsapp: 'Asks for your WhatsApp Business number, so messages to it appear here and your replies come from it. Personal chats are not touched.',
-  youtube: 'Asks to read comments and live chat on your channel, and to post replies as you. ReplyLive never sees your password.',
+  youtube: 'Asks to read comments and live chat on your channel, and to post replies as you. ReplyLive never sees your password. It uses YouTube API Services: <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a>, <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>.',
 };
 const QUESTIONS = [
   ['What do you make, and what do people know you for?', 'About me'],

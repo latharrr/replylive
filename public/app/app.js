@@ -196,6 +196,7 @@ function account(c) {
   const cut = d.querySelector('[data-do=cut]');
   if (cut) holdButton(cut, async () => { a.was = true; const r = await engine.disconnect(c); d.close(); toast(r.message || (r.ok ? R.CHANNEL_NAME[c] + ' is disconnected. Nothing more will be read or sent there.' : r.error)); });
   d.showModal();
+  d.querySelector('.line button').focus(); // not the first link in the text
 }
 
 function shortcuts() {
