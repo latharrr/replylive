@@ -1,5 +1,5 @@
 // The information box: a page you write on, with a place to try a question beside it.
-import { el, esc, createItem, calm, matches, TAG } from './item.js';
+import { el, esc, createItem, calm, TAG } from './item.js';
 import { holdButton } from './controls.js';
 
 const R = window.Rules;
@@ -12,20 +12,6 @@ const HINT = {
   Links: 'Links you are happy for ReplyLive to share',
 };
 
-// Lights the words of a line that a reply used, inside editable text and without changing it. Returns where they are.
-export function lightLine(root, src) {
-  const lit = [];
-  const box = src && [...root.querySelectorAll('.write')].find((w) => w.dataset.title === src.section);
-  const walker = box && document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-  for (let n = walker && walker.nextNode(); n && !lit.length; n = walker.nextNode()) {
-    const at = n.data.indexOf(src.line);
-    if (at >= 0) lit.push(...matches(src.words, src).map(([, , c, d]) => span(n, at + c, at + d)));
-  }
-  if (window.Highlight && CSS.highlights) CSS.highlights.set('source-line', new Highlight(...lit));
-  return lit;
-}
-export const span = (node, from, to) => { const r = new Range(); r.setStart(node, from); r.setEnd(node, to); return r; };
-
 export function mountPaper(root, sections, onEdit) {
   root.innerHTML = sections.map((s, i) => `<section><h2 id="sec-${root.id}-${i}">${esc(s.title)}</h2><div class="write" role="textbox" aria-multiline="true" aria-labelledby="sec-${root.id}-${i}" contenteditable="plaintext-only" dir="auto" lang="${TAG[R.detectLang(s.text)]}" data-title="${esc(s.title)}" data-empty="${esc(HINT[s.title] || 'Anything a viewer might ask about')}">${esc(s.text)}</div></section>`).join('');
   root.querySelectorAll('.write').forEach((w) => {
@@ -35,7 +21,7 @@ export function mountPaper(root, sections, onEdit) {
   return () => [...root.querySelectorAll('.write')].map((w) => ({ title: w.dataset.title, text: w.innerText.replace(/\u00a0/g, ' ').trim() }));
 }
 
-export function mountTry(root, engine, lit) {
+export function mountTry(root, engine) {
   root.append(el(`<div class="try"><h2>Try a question</h2><p>Type what a viewer might ask. Nothing is sent.</p>
     <form class="line"><input aria-label="A question a viewer might ask" placeholder="How much does it cost?" dir="auto" autocomplete="off"><button class="btn" type="submit">Try</button></form><div class="answer" role="list" aria-live="polite"></div></div>`));
   const box = root.querySelector('.answer');
@@ -44,7 +30,7 @@ export function mountTry(root, engine, lit) {
   async function ask(text) {
     const id = 'try' + ++run;
     const base = { id, channel: 'instagram', kind: 'comment', name: 'A viewer', at: Date.now(), text, lang: R.detectLang(text), status: 'drafting', example: true, sources: [] };
-    const card = createItem(base, { edits: new Map(), facts: new Map(), now: Date.now, act() {}, toggle() {}, pick() {}, resized() {}, sections: () => [], saveFact() {}, lit });
+    const card = createItem(base, { edits: new Map(), facts: new Map(), now: Date.now, act() {}, toggle() {}, pick() {}, resized() {}, sections: () => [], saveFact() {} });
     card.node.classList.add('trial');
     card.setOpen(true, { still: true });
     box.replaceChildren(card.node);
@@ -139,7 +125,7 @@ export function mountInfo(root, engine, o) {
   paper.addEventListener('dragleave', (e) => { if (!paper.contains(e.relatedTarget)) paper.classList.remove('dropping'); });
   paper.addEventListener('drop', (e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); paper.classList.remove('dropping'); files([...e.dataTransfer.files]); });
 
-  mountTry($('.beside'), { ask: async (q) => { await save(); return engine.ask(q); } }, (src) => lightLine(root, src));
+  mountTry($('.beside'), { ask: async (q) => { await save(); return engine.ask(q); } });
   engine.on((type) => { if (type === 'info') paint(); });
   paint();
   return { paint };

@@ -13,7 +13,7 @@ const OVER = 400;
 export class Queue {
   // options: root, scroller, engine, onChange, limit (landing), example
   constructor(options) {
-    Object.assign(this, { over: OVER, arrivalsWait: true, onChange() {}, say() {} }, options);
+    Object.assign(this, { over: OVER, onChange() {}, say() {} }, options);
     this.rows = new Map();
     this.order = [];
     this.trail = [];
@@ -56,7 +56,7 @@ export class Queue {
     this.order = [...this.engine.items.values()].filter(R.inQueue).sort(R.byUrgency(Date.now())).map((i) => i.id);
     this.waiting.clear();
     const list = this.list();
-    if (!list.includes(this.openId)) this.openId = (this.order.length && this.openFirst !== false && list[0]) || null;
+    if (!list.includes(this.openId)) this.openId = list[0] || null;
     this.layout();
     this.onChange();
   }
@@ -75,7 +75,7 @@ export class Queue {
         if (item.status === 'failed') this.say(R.LABEL.failed + '. ' + item.name + '. Your text is saved.');
         else { this.openId = id; this.say('Sending stopped. The reply is back in your queue.'); }
       } else if (!inOrder && !this.waiting.has(id)) {
-        if (this.returning === id || !this.order.length || !this.arrivalsWait) this.insert(id);
+        if (this.returning === id || !this.order.length) this.insert(id);
         else { this.waiting.add(id); this.announceSoon(); }
       }
     } else if (item.status === 'sending' || item.status === 'sent') {
@@ -95,7 +95,7 @@ export class Queue {
   insert(id) {
     const at = this.returning === id ? Math.max(0, this.order.indexOf(this.openId)) : this.order.length;
     this.order.splice(at, 0, id);
-    if (this.returning === id || (!this.openId && this.openFirst !== false)) this.openId = id;
+    if (this.returning === id || !this.openId) this.openId = id;
     this.returning = null;
   }
 
@@ -111,7 +111,7 @@ export class Queue {
     }
     if (this.openId === id) {
       this.settle();
-      this.openId = this.openFirst === false ? null : list[at + 1] || list[at - 1] || null;
+      this.openId = list[at + 1] || list[at - 1] || null;
       this.focusNext = this.root.contains(document.activeElement);
       // Everything but the reply fades first, then the reply moves. Any other input ends the wait at once.
       if (keep && !calm()) {
@@ -149,6 +149,7 @@ export class Queue {
   toggle(id) {
     this.settle();
     if (this.picking) {
+      if (!this.canPick(id)) return;
       const on = !this.picked.has(id);
       this.ctx.pick(id, on);
       this.rows.get(id).picking(true, on);
@@ -204,7 +205,7 @@ export class Queue {
     this.lastUndo = null;
     if (!f) return this.toast('Nothing to undo.');
     const r = await f();
-    if (r && r.error) this.toast(r.error);
+    this.toast((r && r.error) || ''); // an empty one takes the old message away
   }
 
   toast(text, undo) { if (this.onToast) this.onToast(text, undo); }
@@ -237,13 +238,15 @@ export class Queue {
     this.onChange();
   }
 
+  canPick(id) { return this.picking && !this.trail.includes(id); } // a reply that went out cannot be skipped
+
   setPicking(on) {
     this.flush();
     this.picking = on;
     this.picked.clear();
     if (on) this.openId = null;
     else this.openId = this.list()[0] || null;
-    this.rows.forEach((r) => r.picking(on, false));
+    this.rows.forEach((r, id) => r.picking(this.canPick(id), false));
     this.layout();
     this.onChange();
   }
@@ -344,7 +347,7 @@ export class Queue {
     this.rows.set(id, row);
     if (attach) this.root.append(row.node);
     if (id === this.openId) row.setOpen(true, { still: true });
-    if (this.picking) row.picking(true, this.picked.has(id));
+    if (this.canPick(id)) row.picking(true, this.picked.has(id));
     this.watch.observe(row.body);
     return row;
   }

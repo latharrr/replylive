@@ -33,7 +33,7 @@ const FACTS = [
   { asks: /upload|new videos?|which days/i, section: 'About me', question: 'When do new videos go up?', finds: /^(new videos .+)/i, say: (x) => up(x) },
   { asks: /room|light/i, section: 'About me', question: 'How do you film in a small room?', finds: /small room, (.+)/i, say: (x) => up(x) },
   { asks: /discount/i, section: 'Prices', question: 'Do you offer a student discount?' },
-  { asks: /price|cost|how much/i, section: 'Prices', question: 'What does the course cost?', finds: /course is (₹.+)/i, say: (x) => `It's ${x}` },
+  { asks: /price|cost|how much/i, section: 'Prices', question: 'What does the course cost?', finds: /course (?:is|costs) (\D{0,3}\d.+)/i, say: (x) => `It's ${x}` },
   { asks: /next|start|batch|group/i, section: 'Course', question: 'When does the next group start?', finds: /^(a new group .+)/i, say: (x) => up(x) },
   { asks: /beginner|experience|phone/i, section: 'Course', question: 'Is the course right for a beginner?', finds: /course is (made .+)/i, say: (x) => `Yes, it's ${x}` },
   { asks: /how long/i, section: 'Course', question: 'How long is each lesson?', finds: /^each lesson is (.+)/i, say: (x) => up(x) },

@@ -10,7 +10,7 @@ const MARK = {
   youtube: '<path fill="#FF0000" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814z"/><path fill="#fff" d="M9.545 15.568V8.432L15.818 12z"/>',
 };
 export const mark = (channel) => `<svg class="mark" viewBox="0 0 24 24" role="img" aria-label="${R.CHANNEL_NAME[channel]}">${MARK[channel]}</svg>`;
-export const ring = () => '<svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="ring-fill" cx="10" cy="10" r="7.5"/><g class="ring-turn"><circle class="ring-line" cx="10" cy="10" r="7.5" pathLength="96"/></g><circle class="ring-dot" cx="10" cy="10" r="2.6"/><path class="ring-bar" d="M4 16 16 4"/><path class="ring-tick" d="M6.4 10.3 9 12.8 13.7 7.6"/></svg>';
+export const ring = () => '<svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="ring-fill" cx="10" cy="10" r="7.5"/><g class="ring-turn"><circle class="ring-line" cx="10" cy="10" r="7.5" pathLength="96"/></g><circle class="ring-dot" cx="10" cy="10" r="2.6"/><path class="ring-bar" d="M4 16 16 4"/><path class="ring-tick" pathLength="1" d="M6.4 10.3 9 12.8 13.7 7.6"/></svg>';
 
 export const el = (html) => {
   const t = document.createElement('template');
@@ -28,7 +28,7 @@ export function toast(text, undo) {
     b.addEventListener('click', () => { t.hidden = true; undo(); });
     t.append(b);
   }
-  t.hidden = false;
+  t.hidden = !text;
   toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
 }
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -74,8 +74,6 @@ export function flip(nodes, change, frame, options) {
 }
 
 export const initial = (name) => (/[\p{L}\p{N}]/u.exec(name || '') || ['?'])[0].toUpperCase();
-// A colour chosen by name, so the same person always looks the same. The colours are in reply.css.
-export const tint = (name) => 't' + [...(name || '')].reduce((a, c) => (a * 31 + c.codePointAt(0)) % 997, 7) % 5;
 export const typeAndPlace = (item) => {
   const place = item.where || '';
   if (item.kind === 'dm' && /DM$|chat$/.test(place)) return place;
@@ -89,45 +87,14 @@ export function failure(item) {
   return (item.reason || channel + ' did not accept this reply.') + ' Your text is saved. Try again.';
 }
 
-// The runs of words two texts share, longest first: [from, to] in a, then [from, to] in b. One short word alone proves nothing.
-function shared(a, b) {
-  const cut = (s) => [...s.matchAll(/₹?\d+(?:,\d+)*|[\p{L}\p{M}]+/gu)].map((m) => ({ w: m[0].toLowerCase(), from: m.index, to: m.index + m[0].length }));
-  const x = cut(a);
-  const y = cut(b);
-  const runs = [];
-  for (;;) {
-    let best = { n: 0 };
-    x.forEach((_, i) => y.forEach((__, j) => {
-      let n = 0;
-      while (x[i + n] && y[j + n] && !x[i + n].used && !y[j + n].used && x[i + n].w === y[j + n].w) n++;
-      if (n > best.n) best = { i, j, n };
-    }));
-    const { i, j, n } = best;
-    if (!n || (n === 1 && x[i].w.length < 4 && !/\d/.test(x[i].w))) return runs;
-    for (let k = 0; k < n; k++) x[i + k].used = y[j + k].used = true;
-    runs.push([x[i].from, x[i + n - 1].to, y[j].from, y[j + n - 1].to]);
-  }
-}
-// Where a source shows in a reply: the words both have, or all of them when the two are in different languages.
-// Null once the creator has changed what the source supported.
-export function matches(reply, src) {
-  const at = reply.indexOf(src.words);
-  if (at < 0) return null;
-  const runs = shared(src.words, src.line);
-  return (runs.length ? runs : [[0, src.words.length, 0, src.line.length]]).map(([a, b, c, d]) => [a + at, b + at, c, d]);
-}
-// One highlight for the page. Each open card adds and removes only its own words.
-const LIT = window.Highlight && CSS.highlights ? new Highlight() : null;
-if (LIT) CSS.highlights.set('source', LIT);
-
 let uid = 0;
 
 export function createItem(item, ctx) {
   const n = ++uid;
   const node = el(`<div class="item" role="listitem" tabindex="-1" data-id="${esc(item.id)}" data-kind="${item.kind}">
     <div class="body">
-      <span class="avatar"><span class="${tint(item.name)}">${esc(initial(item.name))}</span>${mark(item.channel)}</span>
-      <span class="who"><b class="name" dir="auto"></b><span class="where"></span></span>
+      <span class="avatar"><span>${esc(initial(item.name))}</span>${mark(item.channel)}</span>
+      <b class="name" dir="auto"></b>
       <span class="state"><span class="pill">${ring()}<span class="pill-t"></span></span></span>
       <p class="msg" dir="auto"></p>
       <span class="when"></span>
@@ -139,7 +106,7 @@ export function createItem(item, ctx) {
   </div>`);
   const $ = (s) => node.querySelector(s);
   const body = $('.body');
-  const parts = { name: $('.name'), where: $('.where'), pill: $('.pill'), pillText: $('.pill-t'), msg: $('.msg'), when: $('.when'), hit: $('.hit'), undo: $('.undo'), avatar: $('.avatar'), who: $('.who'), state: $('.state'), pick: $('.pick') };
+  const parts = { name: $('.name'), pill: $('.pill'), pillText: $('.pill-t'), msg: $('.msg'), when: $('.when'), hit: $('.hit'), undo: $('.undo'), avatar: $('.avatar'), state: $('.state'), pick: $('.pick') };
   let it = item;
   let open = false;
   let w = null; // the working area, built the first time the item opens
@@ -160,28 +127,28 @@ export function createItem(item, ctx) {
       <form class="ask" hidden>
         <label class="ask-q" for="ask${n}"></label>
         <p class="ask-why">This is not in your information box, so there is no draft yet.</p>
-        <div class="line"><input id="ask${n}" autocomplete="off" dir="auto" placeholder="Type the answer in your own words"><button class="btn primary" type="submit">Draft with this</button></div>
+        <div class="line"><input id="ask${n}" autocomplete="off" dir="auto" placeholder="Type the answer in your own words"><button class="btn ink" type="submit">Draft with this</button></div>
       </form>
       <div class="reply">
-        <div class="reply-top"><span id="r${n}" class="reply-l">Reply</span>
+        <div class="reply-top"><span id="r${n}" class="sr">Reply</span>
           ${R.detectLang(it.text) === 'English' ? '' : `<span class="lang"><select aria-label="Reply language">${R.LANGS.map((l) => `<option>${l}</option>`).join('')}</select><span class="lang-t" aria-hidden="true"></span></span>`}
           <span class="count" aria-live="polite"></span></div>
         <div class="draft" role="textbox" aria-multiline="true" aria-labelledby="r${n}" dir="auto" data-empty="Write your reply"></div>
       </div>
-      <div class="sources" hidden><p class="src-row"><span class="src-l">From your information box:</span> <span class="src-chips"></span></p><p class="src-line" dir="auto"></p></div>
+      <div class="sources" hidden><button class="text src" type="button" aria-expanded="false"></button><p class="src-full" dir="auto"></p></div>
       <div class="save" hidden><span>Save this to your information box?</span><select aria-label="Section"></select><button class="btn" type="button">Save</button><button class="text" type="button">No</button></div>
       <div class="rewrite" role="group" aria-label="Rewrite" hidden><form class="line"><input aria-label="Tell ReplyLive what to change" placeholder="Say what to change" dir="auto" autocomplete="off"><button class="btn" type="submit">Rewrite</button><button class="btn shut" type="button" aria-label="Close rewrite"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></form><button class="btn" data-how="shorter" type="button">Shorter</button><button class="btn" data-how="warmer" type="button">Warmer</button></div>
       <div class="actions">
         <button class="btn primary send" type="button"><span class="send-t">Approve and send</span></button>
         <button class="btn draft-it" type="button">Draft a reply</button>
         <button class="btn re" type="button">Rewrite</button>
-        <button class="btn own" type="button">Answer myself</button>
         <button class="btn skip" type="button">Skip</button>
-        ${item.channel === 'instagram' && item.kind === 'comment' && ctx.privateReply ? '<button class="btn private" type="button">Send as a private DM</button>' : ''}
+        <button class="btn menu-b" type="button" popovertarget="m${n}">More</button>
+        <div class="menu" id="m${n}" popover><p class="place"></p><button class="own" type="button">Answer myself</button>${item.channel === 'instagram' && item.kind === 'comment' && ctx.privateReply ? '<button class="private" type="button">Send as a private DM</button>' : ''}</div>
       </div>
       <p class="fine" hidden></p>`;
     const q = (s) => work.querySelector(s);
-    w = { work, more: q('.more'), people: q('.people'), peoplePill: q('.people-pill'), peopleRow: q('.people-row'), peopleT: q('.people-t'), peopleList: q('.people-list'), blocked: q('.blocked-note'), error: q('.error'), ask: q('.ask'), askQ: q('.ask-q'), reply: q('.reply'), lang: q('.lang'), select: q('.lang select'), langT: q('.lang-t'), count: q('.count'), draft: q('.draft'), sources: q('.sources'), chips: q('.src-chips'), srcL: q('.src-l'), line: q('.src-line'), save: q('.save'), rewrite: q('.rewrite'), actions: q('.actions'), send: q('.send'), sendT: q('.send-t'), draftIt: q('.draft-it'), re: q('.re'), own: q('.own'), skip: q('.skip'), priv: q('.private'), fine: q('.fine') };
+    w = { work, more: q('.more'), people: q('.people'), peoplePill: q('.people-pill'), peopleRow: q('.people-row'), peopleT: q('.people-t'), peopleList: q('.people-list'), blocked: q('.blocked-note'), error: q('.error'), ask: q('.ask'), askQ: q('.ask-q'), reply: q('.reply'), lang: q('.lang'), select: q('.lang select'), langT: q('.lang-t'), count: q('.count'), draft: q('.draft'), sources: q('.sources'), src: q('.src'), srcFull: q('.src-full'), save: q('.save'), rewrite: q('.rewrite'), actions: q('.actions'), send: q('.send'), sendT: q('.send-t'), draftIt: q('.draft-it'), re: q('.re'), skip: q('.skip'), menuB: q('.menu-b'), menu: q('.menu'), place: q('.place'), own: q('.own'), priv: q('.private'), fine: q('.fine') };
 
     w.more.addEventListener('click', () => { node.classList.add('whole'); w.more.hidden = true; ctx.resized(it.id); });
     w.draft.addEventListener('input', () => { if (w.draft.textContent === '\n') w.draft.textContent = ''; ctx.edits.set(it.id, value()); paintActions(); paintSources(); });
@@ -189,9 +156,9 @@ export function createItem(item, ctx) {
     w.send.addEventListener('click', approve);
     w.draftIt.addEventListener('click', () => act(it.status === 'skipped' ? 'restore' : 'draft'));
     w.skip.addEventListener('click', () => act('skip'));
-    w.own.addEventListener('click', () => { ctx.edits.delete(it.id); act('own'); w.draft.focus(); });
+    w.own.addEventListener('click', () => { shutMenu(); ctx.edits.delete(it.id); act('own'); w.draft.focus(); });
     w.re.addEventListener('click', () => toggleRewrite());
-    if (w.priv) w.priv.addEventListener('click', () => act('private', { text: value() }));
+    if (w.priv) w.priv.addEventListener('click', () => { shutMenu(); act('private', { text: value() }); });
     if (w.lang) w.select.addEventListener('change', () => { ctx.edits.delete(it.id); act('draft', { lang: w.select.value }); });
     w.rewrite.addEventListener('click', (e) => { const how = e.target.dataset.how; if (how) rewrite(how); });
     const shut = () => { toggleRewrite(false); w.re.focus(); };
@@ -210,23 +177,18 @@ export function createItem(item, ctx) {
     saveIt.addEventListener('click', () => { const f = ctx.facts.get(it.id); ctx.facts.delete(it.id); ctx.saveFact(w.save.querySelector('select').value, f); show(w.save, false); ctx.resized(it.id); });
     no.addEventListener('click', () => { ctx.facts.delete(it.id); show(w.save, false); ctx.resized(it.id); });
     w.peoplePill.addEventListener('click', togglePeople);
-    const point = (e) => { const c = e.target.closest('.src'); if (c) light(+c.dataset.i); };
-    w.chips.addEventListener('pointerover', point);
-    w.chips.addEventListener('focusin', point);
-    w.chips.addEventListener('click', point);
-    w.chips.addEventListener('pointerleave', () => { if (!w.chips.contains(document.activeElement)) light(-1); });
-    w.chips.addEventListener('focusout', () => light(-1));
-    // Pointing at words in the draft lights the source they came from.
-    let lit = -1;
-    w.draft.addEventListener('pointermove', (e) => {
-      const c = document.caretPositionFromPoint ? document.caretPositionFromPoint(e.clientX, e.clientY) : null;
-      const r = !c && document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
-      const at = c ? c.offset : r ? r.startOffset : -1;
-      const text = w.draft.textContent;
-      const i = w.sources.hidden ? -1 : (it.sources || []).findIndex((s) => { const from = text.indexOf(s.words); return from >= 0 && at >= from && at <= from + s.words.length; });
-      if (i !== lit) light(lit = i);
+    w.src.addEventListener('click', () => openSource(w.src.getAttribute('aria-expanded') !== 'true'));
+    w.src.addEventListener('focus', () => { if (w.src.matches(':focus-visible')) openSource(true); });
+    // The menu grows out of its button, towards the side that has room.
+    w.menu.addEventListener('beforetoggle', (e) => {
+      if (e.newState !== 'open') return;
+      const r = w.menuB.getBoundingClientRect();
+      const wide = document.documentElement.clientWidth;
+      const up = innerHeight - r.bottom < 200;
+      const back = wide - r.left < 240;
+      Object.assign(w.menu.style, { top: up ? 'auto' : r.bottom + 6 + 'px', bottom: up ? innerHeight - r.top + 6 + 'px' : 'auto', left: back ? 'auto' : r.left + 'px', right: back ? wide - r.right + 'px' : 'auto', transformOrigin: (up ? 'bottom ' : 'top ') + (back ? 'right' : 'left') });
+      addEventListener('scroll', shutMenu, { capture: true, once: true });
     });
-    w.draft.addEventListener('pointerleave', () => { if (lit >= 0) light(lit = -1); });
   }
 
   const value = () => (w ? w.draft.innerText.replace(/\u00a0/g, ' ').replace(/\n$/, '') : '');
@@ -250,7 +212,7 @@ export function createItem(item, ctx) {
         w.peopleList.innerHTML = '';
         it.people.forEach((p, i) => {
           const row = el(`<div class="person"><span class="face-slot"></span><b dir="auto">${esc(p.name)}</b><span dir="auto" lang="${tongue(p.text)}">${esc(p.text)}</span></div>`);
-          row.firstChild.append(faces[i] || el(`<span class="face ${tint(p.name)}">${esc(initial(p.name))}</span>`));
+          row.firstChild.append(faces[i] || el(`<span class="face">${esc(initial(p.name))}</span>`));
           w.peopleList.append(row);
         });
       } else faces.length || paintPeople(true);
@@ -270,51 +232,30 @@ export function createItem(item, ctx) {
       const first = it.people.slice(0, 5).map((p) => p.name).join('|');
       if (w.peopleRow.dataset.first !== first || !w.peopleRow.children.length) {
         w.peopleRow.dataset.first = first;
-        w.peopleRow.innerHTML = it.people.slice(0, 5).map((p) => `<span class="face ${tint(p.name)}">${esc(initial(p.name))}</span>`).join('');
+        w.peopleRow.innerHTML = it.people.slice(0, 5).map((p) => `<span class="face">${esc(initial(p.name))}</span>`).join('');
       }
     }
   }
 
-  // Lights the words the reply and the information box share, without touching the text being edited.
-  // At rest that is the first source.
-  let ranges = [];
-  function light(i) {
-    if (LIT) ranges.forEach((r) => LIT.delete(r));
-    ranges = [];
-    const src = open && !w.sources.hidden ? (it.sources || [])[Math.max(0, i)] : null;
-    [...w.chips.children].forEach((c, k) => c.classList.toggle('on', k === i));
-    let text;
-    let runs = null;
-    for (text of src ? w.draft.childNodes : []) if (text.nodeType === 3 && (runs = matches(text.data, src))) break;
-    if (runs && LIT) ranges = runs.map(([a, b]) => { const r = new Range(); r.setStart(text, a); r.setEnd(text, b); LIT.add(r); return r; });
-    if (src) {
-      let at = 0;
-      w.line.lang = tongue(src.line);
-      const bits = (runs || []).map((r) => r.slice(2)).sort((a, b) => a[0] - b[0]).flatMap(([c, d]) => {
-        const m = document.createElement('mark');
-        m.textContent = src.line.slice(c, d);
-        const before = src.line.slice(at, c);
-        at = d;
-        return [before, m];
-      });
-      w.line.replaceChildren(...bits, src.line.slice(at) + (runs ? '' : ' (you changed the words that came from this line)'));
-    }
-    if (ctx.lit) ctx.lit(runs ? src : null);
-  }
+  const shutMenu = () => { try { w.menu.hidePopover(); } catch { /* not open, or a browser without popovers */ } };
 
+  // One small line names the source. What it says shows when asked for.
+  function openSource(on) {
+    w.src.setAttribute('aria-expanded', String(on));
+    paintSources();
+    ctx.resized(it.id);
+  }
   function paintSources() {
-    const list = it.sources || [];
-    const has = (it.status === 'ready' || it.status === 'sending') && !it.own && !!it.draft;
-    show(w.sources, has);
-    if (!has) return light(-1);
-    set(w.srcL, list.length ? 'From your information box:' : 'This reply uses nothing from your information box.');
-    const key = list.map((s) => s.section + s.line).join('|');
-    if (w.chips.dataset.key !== key) {
-      w.chips.dataset.key = key;
-      w.chips.innerHTML = list.map((s, i) => `<button type="button" class="src" data-i="${i}">${esc(s.section)}</button>`).join('');
-      if (!list.length) set(w.line, '');
-    }
-    light(-1);
+    const all = it.sources || [];
+    const text = value();
+    const list = all.filter((s) => text.includes(s.words)); // words the creator has changed no longer come from there
+    show(w.sources, (it.status === 'ready' || it.status === 'sending') && !it.own && !!it.draft && (!all.length || !!list.length));
+    show(w.src, !!list.length);
+    set(w.src, 'Source: ' + [...new Set(list.map((s) => s.section))].join(', '));
+    const full = [...new Set(list.map((s) => s.line))].join('\n') || 'This reply uses nothing from your information box.';
+    set(w.srcFull, full);
+    w.srcFull.lang = tongue(full);
+    show(w.srcFull, !list.length || w.src.getAttribute('aria-expanded') === 'true');
   }
 
   function writeDraft() {
@@ -356,9 +297,12 @@ export function createItem(item, ctx) {
     set(w.draftIt, s === 'failed' ? 'Try again' : s === 'skipped' ? 'Put back in the queue' : 'Draft a reply');
     show(w.actions, s !== 'sent');
     show(w.re, s === 'ready' && !!it.draft && !it.example && w.rewrite.hidden);
-    show(w.own, (s === 'ready' && !it.own) || s === 'new' || s === 'drafting' || s === 'fact');
     show(w.skip, R.inQueue(it));
+    show(w.own, (s === 'ready' && !it.own) || s === 'new' || s === 'drafting' || s === 'fact');
     if (w.priv) { show(w.priv, s === 'ready' || s === 'blocked'); w.priv.disabled = !text; }
+    show(w.place, it.kind !== 'dm');
+    set(w.place, typeAndPlace(it));
+    show(w.menuB, R.inQueue(it) && [...w.menu.children].some((c) => !c.hidden));
     if (win && (win.soon || win.closed) && R.needsYou(it)) {
       const ch = R.CHANNEL_NAME[it.channel];
       set(w.fine, win.closed ? ch + ' stopped accepting replies here after 24 hours. You can answer when they write again.' : ch + ' stops accepting replies in ' + R.left(win.left) + '. After that you can only answer if they write again.');
@@ -407,7 +351,6 @@ export function createItem(item, ctx) {
     node.dataset.status = s;
     node.classList.toggle('long', (it.text || '').length > 260);
     set(parts.name, it.name);
-    set(parts.where, typeAndPlace(it));
     const one = s === 'sent' || (s === 'sending' && !open);
     const text = one && !open ? it.sentText || '' : it.text;
     set(parts.msg, text);
@@ -437,13 +380,14 @@ export function createItem(item, ctx) {
     if (open === on) return;
     const o = options || {};
     const right = [parts.state, parts.when];
-    const movers = [parts.avatar, parts.who, ...right];
+    const movers = [parts.avatar, parts.name, ...right];
     const change = () => {
       open = on;
       if (on && !w) build();
       node.classList.toggle('open', on);
       if (on) node.classList.remove('leaving');
       node.querySelector('.work').inert = !on;
+      if (!on && w) shutMenu();
       paint();
     };
     if (o.still) change();
@@ -476,6 +420,5 @@ export function createItem(item, ctx) {
     edit() { if (w && w.draft.offsetParent) { w.draft.focus(); const g = getSelection(); g.selectAllChildren(w.draft); g.collapseToEnd(); } else if (w && !w.ask.hidden) w.ask.querySelector('input').focus(); },
     rewrite: () => w && !(w.re.hidden && w.rewrite.hidden) && toggleRewrite(),
     picking(on, checked) { show(parts.pick, on); parts.pick.querySelector('input').checked = !!checked; },
-    light: (i) => w && light(i),
   };
 }

@@ -28,7 +28,7 @@ export function mountControls(root, engine, options) {
   root.append(el(`<div class="controls-in"><div class="controls-top">
     <div class="says" aria-live="polite"><p class="says-main"></p><p class="says-more"></p></div>
     <button class="btn pause" type="button"><span class="pause-i" aria-hidden="true"></span><span class="pause-t"></span></button></div><div class="controls-rest">
-    <div class="ctl master"><label for="auto${n}"><b>Automation</b></label><input class="switch big" type="checkbox" role="switch" id="auto${n}"></div>
+    <div class="ctl master"><label for="auto${n}"><b>Automation</b></label><input class="switch" type="checkbox" role="switch" id="auto${n}"></div>
     <div class="ctl-channels">${R.CHANNELS.map((c) => `<div class="ctl"><label for="ch${n}${c}">${mark(c)}${R.CHANNEL_NAME[c]}</label><input class="switch" type="checkbox" role="switch" id="ch${n}${c}" data-channel="${c}"></div>`).join('')}</div>
     <div class="ctl first"><label for="first${n}"><b>Approval first</b><span>Every reply waits for you</span></label><input class="switch" type="checkbox" role="switch" id="first${n}"></div>
     <div class="confirm" hidden></div>

@@ -13,10 +13,10 @@ h2 { font-size: clamp(28px, 3vw, 40px); line-height: 1.1; letter-spacing: -0.016
 
 a.btn { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; text-decoration: none; }
 a.btn:not(.ink) { border-color: var(--field); background: none; }
-a.btn:not(.ink):hover { background: var(--press); }
+@media (hover: hover) { a.btn:not(.ink):hover { background: var(--press); } }
 
 .hero { align-items: center; padding-top: clamp(24px, 4vw, 56px); }
-.hero p { max-width: 36ch; margin-top: 24px; font-size: 20px; line-height: 1.5; }
+.hero > div > p { max-width: 36ch; margin-top: 24px; font-size: 20px; line-height: 1.5; }
 .do { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .do a.btn, .ready a.btn { min-height: 48px; padding-inline: 20px; }
 .card { min-height: 420px; }
@@ -48,7 +48,7 @@ dt { font-weight: 600; }
 }
 @media (max-width: 600px) {
   .top, main, .foot { width: calc(100% - 32px); }
-  .hero p { font-size: var(--t18); }
+  .hero > div > p { font-size: var(--t18); }
   .card .item { --pad: 16px; }
   .board { height: 640px; margin-top: 24px; }
   li { font-size: 20px; }

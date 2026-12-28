@@ -1,6 +1,6 @@
 // First run: connect one channel, say something about yourself, approve one example.
 // The examples sit in the real queue, so the dashboard can open around the same card.
-import { el, esc, mark } from './item.js';
+import { el, esc, mark, calm } from './item.js';
 
 const R = window.Rules;
 export const ACCESS = {
@@ -87,7 +87,7 @@ export function mountFirstRun({ app, view, engine, queue, toast, done }) {
     app.classList.remove('first-run');
     done();
     const after = card.getBoundingClientRect();
-    card.animate([{ transform: `translate(${before.left - after.left}px, ${before.top - after.top}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+    if (!calm()) card.animate([{ transform: `translate(${before.left - after.left}px, ${before.top - after.top}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
     setTimeout(() => app.classList.remove('arriving'), 400);
     toast('This is your dashboard. Nothing goes out until you approve it.');
   }
