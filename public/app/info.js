@@ -5,7 +5,7 @@ import { holdButton } from './controls.js';
 const R = window.Rules;
 const MAX = 20000;
 const HINT = {
-  'About me': 'What you make, what you use, when things happen',
+  'About me': 'What you make and what you use',
   Prices: 'What you sell and what it costs',
   Shipping: 'Where you deliver, how long it takes, how people pay',
   Collabs: 'How brands should write to you',
@@ -58,7 +58,7 @@ export function mountTry(root, engine, lit) {
 
 export function mountInfo(root, engine, o) {
   root.innerHTML = `<div class="view-head"><span class="title-i">${o.icon}</span><h1 class="title">Information box</h1></div>
-    <p class="view-sub">ReplyLive answers only from what is written here. If it is not here, it asks you.</p>
+    <p class="view-sub">ReplyLive answers only from what is written here. If something is missing, it asks you.</p>
     <div class="info"><div class="paper"><div id="paper"></div><div class="files" aria-live="polite"></div>
       <div class="paper-foot"><button class="btn add-s" type="button">Add a section</button><label class="btn">Add a text file<input class="sr" type="file" accept=".txt,.md,.csv,text/plain" multiple></label><button class="btn danger clear" type="button">Hold to clear</button><span class="saved" role="status"></span></div>
       <div class="drop" aria-hidden="true"></div></div><div class="beside"></div></div>`;

@@ -11,7 +11,7 @@ export const ACCESS = {
 const QUESTIONS = [
   ['What do you make, and what do people know you for?', 'About me'],
   ['What do you sell, and what does it cost?', 'Prices'],
-  ['How does delivery and payment work?', 'Shipping'],
+  ['How do delivery and payment work?', 'Shipping'],
   ['How should brands contact you?', 'Collabs'],
 ];
 const EXAMPLES = [
@@ -64,7 +64,7 @@ export function mountFirstRun({ app, view, engine, queue, toast, done }) {
   }
 
   function examples() {
-    step.innerHTML = '<h1 tabindex="-1">Approve one to open your dashboard</h1><p>Step 3 of 3. These three messages are examples. They were written by us, and nothing here is sent to anyone. <button class="text" type="button">Open the dashboard</button></p>';
+    step.innerHTML = '<h1 tabindex="-1">Approve one to open your dashboard</h1><p>Step 3 of 3. We wrote these three messages as examples. Nothing here is sent to anyone. <button class="text" type="button">Open the dashboard</button></p>';
     app.classList.remove('writing');
     EXAMPLES.forEach((x) => engine.addExample(Object.assign({}, x)));
     queue.reset();
@@ -89,7 +89,7 @@ export function mountFirstRun({ app, view, engine, queue, toast, done }) {
     const after = card.getBoundingClientRect();
     card.animate([{ transform: `translate(${before.left - after.left}px, ${before.top - after.top}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
     setTimeout(() => app.classList.remove('arriving'), 400);
-    toast('This is your dashboard. ReplyLive drafts, and nothing goes out until you approve it.');
+    toast('This is your dashboard. Nothing goes out until you approve it.');
   }
 
   const focus = () => step.querySelector('h1').focus({ preventScroll: true });

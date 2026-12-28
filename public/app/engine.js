@@ -25,7 +25,7 @@ export class Engine {
     if (name === 'undo' || name === 'restore') return put({ status: item.draft ? 'ready' : 'fact' });
     if (name === 'skip') return put({ status: 'skipped' });
     if (name === 'own') return put({ status: 'ready', own: true, draft: '' });
-    if (name !== 'draft') return { ok: false, error: 'That is not available on an example.' };
+    if (name !== 'draft') return { ok: false, error: 'You cannot do that on an example.' };
     put({ status: 'drafting', draft: null });
     const r = await this.ask(item.text, p.fact);
     if (item.status !== 'drafting') return { ok: true };

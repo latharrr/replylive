@@ -73,7 +73,7 @@ function go(next, from) {
   for (const v of Object.keys(VIEWS)) $('view-' + v).hidden = v !== view;
   document.querySelectorAll('[data-view]').forEach((b) => { if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (location.hash.slice(1) !== view) history.replaceState(null, '', view === 'queue' ? location.pathname + location.search : '#' + view);
-  document.title = VIEWS[view] + '. ReplyLive';
+  document.title = VIEWS[view] + ' | ReplyLive';
   $('mid').scrollTop = 0;
   if (view === 'sent') paintSent();
   if (view === 'queue') queue.layout();
@@ -186,11 +186,11 @@ function paintAccounts() {
 
 function paintNotices() {
   const out = [];
-  if (!navigator.onLine) out.push('<div class="notice"><b>You are offline.</b> Your text is kept here. Nothing can be approved until you are back.</div>');
+  if (!navigator.onLine) out.push('<div class="notice"><b>You are offline.</b> Your text is kept here, but nothing can be approved until you are back online.</div>');
   else if (engine.state.stale) out.push('<div class="notice"><b>Not up to date.</b> Trying to reach ReplyLive again.</div>');
   for (const c of R.CHANNELS) {
     const a = engine.state.channels[c];
-    if (a.problem || (a.was && !a.connected)) out.push(`<div class="notice"><span><b>${R.CHANNEL_NAME[c]} is not connected.</b> New messages from it will not arrive.</span><button class="btn" type="button" data-channel="${c}">Reconnect</button></div>`);
+    if (a.problem || (a.was && !a.connected)) out.push(`<div class="notice"><span><b>${R.CHANNEL_NAME[c]} is not connected.</b> New messages will not come in until you reconnect it.</span><button class="btn" type="button" data-channel="${c}">Reconnect</button></div>`);
   }
   if (engine.state.notice) out.push(`<div class="notice bad"><span>${esc(engine.state.notice)}</span></div>`);
   $('notices').innerHTML = out.join('');
@@ -199,7 +199,7 @@ function paintNotices() {
 function account(c) {
   const a = engine.state.channels[c];
   const d = el(`<dialog aria-label="${R.CHANNEL_NAME[c]}"><h2>${mark(c)}${R.CHANNEL_NAME[c]}</h2>
-    <p>${a.connected ? 'Connected' + (a.name ? ' as <b>' + esc(a.name) + '</b>.' : '.') : a.available === false ? 'This server is not set up for ' + R.CHANNEL_NAME[c] + ' yet.' : 'Not connected.'}</p>
+    <p>${a.connected ? 'Connected' + (a.name ? ' as <b>' + esc(a.name) + '</b>.' : '.') : a.available === false ? R.CHANNEL_NAME[c] + ' is not available yet.' : 'Not connected.'}</p>
     <p class="soft">${ACCESS[c]}</p>
     <div class="line">${a.connected ? '<button class="btn danger" type="button" data-do="cut">Hold to disconnect</button>' : a.available === false ? '' : `<button class="btn ink" type="button" data-do="connect">Connect ${R.CHANNEL_NAME[c]}</button>`}<button class="btn" type="button" data-do="close">Close</button></div></dialog>`);
   document.body.append(d);
@@ -213,7 +213,7 @@ function account(c) {
 }
 
 function shortcuts() {
-  const d = el(`<dialog aria-label="Keyboard shortcuts"><h2>Keyboard shortcuts</h2><dl><dt>J, K</dt><dd>Next and previous</dd><dt>Enter</dt><dd>Approve and send</dd><dt>E</dt><dd>Edit the reply</dd><dt>R</dt><dd>Rewrite</dd><dt>S</dt><dd>Skip</dd><dt>${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'} Z</dt><dd>Undo a send that is still held, or the last skip</dd><dt>${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'} Enter</dt><dd>Send while editing</dd><dt>/</dt><dd>Search</dd><dt>?</dt><dd>This list</dd></dl><div class="line"><button class="btn" type="button">Close</button></div></dialog>`);
+  const d = el(`<dialog aria-label="Keyboard shortcuts"><h2>Keyboard shortcuts</h2><dl><dt>J, K</dt><dd>Next and previous</dd><dt>Enter</dt><dd>Approve and send</dd><dt>E</dt><dd>Edit the reply</dd><dt>R</dt><dd>Rewrite</dd><dt>S</dt><dd>Skip</dd><dt>${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'} Z</dt><dd>Undo a reply that has not gone out yet, or your last skip</dd><dt>${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'} Enter</dt><dd>Send while editing</dd><dt>/</dt><dd>Search</dd><dt>?</dt><dd>Show this list</dd></dl><div class="line"><button class="btn" type="button">Close</button></div></dialog>`);
   document.body.append(d);
   d.addEventListener('close', () => d.remove());
   d.querySelector('button').addEventListener('click', () => d.close());

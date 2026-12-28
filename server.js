@@ -936,14 +936,14 @@ const server = http.createServer(async (req, res) => {
       if (!user) return sendHtml(res, 400, views.errorPage({ title: 'The YouTube sign-in could not be matched to your account', message: 'The sign-in link expired or belongs to another session. Start again from the dashboard.' }));
       const err = url.searchParams.get('error');
       if (err) {
-        return sendHtml(res, 400, views.errorPage({ title: 'YouTube sign-in was not completed', message: 'Google returned an error instead of a code, so nothing was connected.', details: err }));
+        return sendHtml(res, 400, views.errorPage({ title: 'YouTube sign-in was not completed', message: 'Google returned an error, so nothing was connected.', details: err }));
       }
       const code = url.searchParams.get('code');
-      if (!code) return sendHtml(res, 400, views.errorPage({ title: 'YouTube sign-in was not completed', message: 'Google did not return a code.' }));
+      if (!code) return sendHtml(res, 400, views.errorPage({ title: 'YouTube sign-in was not completed', message: 'Google did not send back the code ReplyLive needs, so nothing was connected.' }));
       try {
         const tok = await youtube.exchangeCode(code);
         if (!tok.refresh_token) {
-          return sendHtml(res, 400, views.errorPage({ title: 'Google did not send a refresh token', message: 'Remove this app from your Google account permissions and connect again so Google issues a fresh refresh token.' }));
+          return sendHtml(res, 400, views.errorPage({ title: 'YouTube sign-in was not completed', message: 'Google did not send the lasting login ReplyLive needs. Remove ReplyLive from your Google account permissions, then connect again.' }));
         }
         const info = await youtube.channel(tok.access_token);
         if (!info) {
@@ -961,7 +961,7 @@ const server = http.createServer(async (req, res) => {
         });
         return redirect(res, '/dashboard?kind=ok&msg=' + encodeURIComponent('YouTube connected: ' + info.title));
       } catch (e) {
-        return sendHtml(res, 400, views.errorPage({ title: 'YouTube connection failed', message: 'Google refused the exchange, so nothing was connected.', details: e.detail || e.message }));
+        return sendHtml(res, 400, views.errorPage({ title: 'YouTube could not be connected', message: 'Google refused the last step, so nothing was connected.', details: e.detail || e.message }));
       }
     }
 
@@ -999,7 +999,7 @@ const server = http.createServer(async (req, res) => {
           400,
           views.errorPage({
             title: 'Instagram login was not completed',
-            message: 'Meta returned an error instead of a code, so nothing was connected.',
+            message: 'Meta returned an error, so nothing was connected.',
             details: err + (errDesc ? ': ' + errDesc : ''),
           })
         );
@@ -1008,10 +1008,10 @@ const server = http.createServer(async (req, res) => {
       const state = url.searchParams.get('state');
       const entry = state ? oauthStates.get(state) : null;
       if (!code) {
-        return sendHtml(res, 400, views.errorPage({ title: 'No code in the callback', message: 'Meta did not send an authorization code back to this URL.' }));
+        return sendHtml(res, 400, views.errorPage({ title: 'Instagram login was not completed', message: 'Meta did not send back the code ReplyLive needs, so nothing was connected.' }));
       }
       if (!entry || entry.userId !== user.id) {
-        return sendHtml(res, 400, views.errorPage({ title: 'Login state did not match', message: 'This callback was not started from your dashboard session, or it expired. Start the connection again from the dashboard.' }));
+        return sendHtml(res, 400, views.errorPage({ title: 'This Instagram login could not be matched to your account', message: 'It was not started from your dashboard, or it expired. Start again from the dashboard.' }));
       }
       oauthStates.delete(state);
       try {
@@ -1065,8 +1065,8 @@ const server = http.createServer(async (req, res) => {
           res,
           400,
           views.errorPage({
-            title: 'The token exchange failed',
-            message: 'Meta refused the code exchange. The exact error is below; nothing was stored.',
+            title: 'Instagram could not be connected',
+            message: 'Meta refused the last step, so nothing was stored. The exact error is below.',
             details: meta.errorSummary(e),
           })
         );

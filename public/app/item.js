@@ -145,7 +145,7 @@ export function createItem(item, ctx) {
       <p class="note error" role="alert" hidden></p>
       <form class="ask" hidden>
         <label class="ask-q" for="ask${n}"></label>
-        <p class="ask-why">This is not in your information box, so ReplyLive did not guess.</p>
+        <p class="ask-why">This is not in your information box, so there is no draft yet.</p>
         <div class="line"><input id="ask${n}" autocomplete="off" dir="auto" placeholder="Type the answer in your own words"><button class="btn primary" type="submit">Draft with this</button></div>
       </form>
       <div class="reply">
@@ -282,7 +282,7 @@ export function createItem(item, ctx) {
         at = d;
         return [before, m];
       });
-      w.line.replaceChildren(...bits, src.line.slice(at) + (runs ? '' : ' (you changed the words this supported)'));
+      w.line.replaceChildren(...bits, src.line.slice(at) + (runs ? '' : ' (you changed the words that came from this line)'));
     }
     if (ctx.lit) ctx.lit(runs ? src : null);
   }
@@ -292,7 +292,7 @@ export function createItem(item, ctx) {
     const has = (it.status === 'ready' || it.status === 'sending') && !it.own && !!it.draft;
     show(w.sources, has);
     if (!has) return light(-1);
-    set(w.srcL, list.length ? 'From your information box:' : 'No facts used. This reply makes no claims about you or your products.');
+    set(w.srcL, list.length ? 'From your information box:' : 'This reply uses nothing from your information box.');
     const key = list.map((s) => s.section + s.line).join('|');
     if (w.chips.dataset.key !== key) {
       w.chips.dataset.key = key;
@@ -346,7 +346,7 @@ export function createItem(item, ctx) {
     if (w.priv) { show(w.priv, s === 'ready' || s === 'blocked'); w.priv.disabled = !text; }
     if (win && (win.soon || win.closed) && R.needsYou(it)) {
       const ch = R.CHANNEL_NAME[it.channel];
-      set(w.fine, win.closed ? ch + ' closed this reply window after 24 hours. You can answer again when they write back.' : ch + ' stops accepting replies in ' + R.left(win.left) + '. After that you can only answer if they write again.');
+      set(w.fine, win.closed ? ch + ' stopped accepting replies here after 24 hours. You can answer when they write again.' : ch + ' stops accepting replies in ' + R.left(win.left) + '. After that you can only answer if they write again.');
       show(w.fine, true);
     } else show(w.fine, false);
   }
@@ -356,7 +356,7 @@ export function createItem(item, ctx) {
     show(w.ask, s === 'fact');
     if (s === 'fact') set(w.askQ, it.question || '');
     show(w.blocked, s === 'blocked');
-    if (s === 'blocked') set(w.blocked, 'You asked ReplyLive never to answer “' + it.topic + '”. No draft was written.');
+    if (s === 'blocked') set(w.blocked, 'You asked ReplyLive never to answer “' + it.topic + '”, so there is no draft.');
     show(w.error, s === 'failed' || (s === 'ready' && it.errorAt === 'draft' && it.error));
     if (!w.error.hidden) set(w.error, s === 'failed' ? failure(it) : 'ReplyLive could not rewrite this. The earlier draft is below.');
     show(w.reply, s !== 'new' && s !== 'fact' && !(s === 'skipped' && !it.draft) && !(s === 'failed' && it.errorAt === 'draft'));
@@ -408,7 +408,7 @@ export function createItem(item, ctx) {
   }
 
   function tick() {
-    const y = it.status === 'sent' ? { text: R.ago(ctx.now() - it.sentAt) } : it.status === 'skipped' && it.stale ? { text: 'Went stale' } : R.why(it, ctx.now());
+    const y = it.status === 'sent' ? { text: R.ago(ctx.now() - it.sentAt) } : it.status === 'skipped' && it.stale ? { text: 'Chat moved on' } : R.why(it, ctx.now());
     set(parts.when, y.text + (it.people && it.people.length > 1 && it.status !== 'sent' ? ', ' + it.people.length + ' asked' : ''));
     parts.when.classList.toggle('caution', !!y.caution && R.inQueue(it));
   }

@@ -111,9 +111,9 @@
     const off = CHANNELS.filter((c) => mode(settings, c) === 'off');
     if (off.length === CHANNELS.length) return 'ReplyLive is off. Nothing is drafted or sent.';
     const main = settings.approvalFirst
-      ? 'ReplyLive drafts. You send.'
+      ? 'ReplyLive only drafts replies.'
       : (settings.blockedTopics || []).length
-        ? 'ReplyLive sends for you, except the topics below.'
+        ? 'ReplyLive sends for you, except on topics you blocked.'
         : 'ReplyLive sends for you. No topics are blocked.';
     if (!off.length) return main;
     return main + ' ' + list(off.map((c) => CHANNEL_NAME[c])) + (off.length > 1 ? ' are off.' : ' is off.');
@@ -168,7 +168,7 @@
       return items.some(inQueue) ? 'Nothing needs you yet.' : 'All caught up.';
     }
     let out = plural(need.length, 'reply needs', 'replies need') + ' you.';
-    if (soon) out += ' ' + soon + (soon === 1 ? ' is close to its reply limit.' : ' are close to their reply limit.');
+    if (soon) out += ' ' + soon + (soon === 1 ? ' is close to its time limit.' : ' are close to their time limit.');
     return out;
   }
 

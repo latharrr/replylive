@@ -62,7 +62,7 @@ export function mountControls(root, engine, options) {
     const would = [...engine.items.values()].filter((i) => i.status === 'ready' && i.draft && !i.own).slice(0, 2);
     confirm.innerHTML = `<p><b>Let ReplyLive send without asking?</b></p>
       ${would.length ? '<p>These would have gone out by themselves:</p>' + would.map((i) => `<blockquote><span dir="auto">${esc(i.text.slice(0, 90))}</span><b dir="auto">${esc(i.draft)}</b></blockquote>`).join('') : ''}
-      <p>New replies will wait 10 seconds, then send.<span class="stay"></span></p>
+      <p>New replies will wait 10 seconds, then go out.<span class="stay"></span></p>
       <div class="line"><button class="btn keep" type="button">Keep approving</button><button class="btn go" type="button">Send without asking</button></div>`;
     confirm.hidden = false;
     recount();
@@ -114,7 +114,7 @@ export function mountControls(root, engine, options) {
     const topics = s().blockedTopics;
     $('.topics').innerHTML = topics.map((t) => `<button class="topic" type="button" data-topic="${esc(t)}" aria-label="Remove ${esc(t)}">${esc(t)}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>`).join('');
     const more = R.SUGGESTED_TOPICS.filter((t) => !topics.some((x) => x.toLowerCase() === t.toLowerCase()));
-    $('.suggest').innerHTML = more.length ? '<span>Often added:</span> ' + more.map((t) => `<button class="text" type="button" data-topic="${esc(t)}">${esc(t)}</button>`).join(' ') : '';
+    $('.suggest').innerHTML = more.length ? '<span>Suggestions:</span> ' + more.map((t) => `<button class="text" type="button" data-topic="${esc(t)}">${esc(t)}</button>`).join(' ') : '';
   }
   engine.on((type) => {
     if (type === 'niche') { confirm.hidden = true; $('.caught').textContent = ''; }

@@ -41,7 +41,7 @@ test('no combination of switches makes the sentence untrue', async (t) => {
         const off = says.startsWith('ReplyLive is off') || new RegExp(R.CHANNEL_NAME[channel] + '.* (is|are) off').test(says);
         if (/refund/.test(text) && settings.blockedTopics.length) assert.equal(status, 'blocked', says);
         else if (off) assert.equal(status, 'new', says);
-        else if (/You send/.test(says)) assert.equal(status, 'ready', says);
+        else if (/only drafts/.test(says)) assert.equal(status, 'ready', says);
         else { assert.match(says, /sends for you/); assert.equal(status, 'sending', says); }
       }
     }

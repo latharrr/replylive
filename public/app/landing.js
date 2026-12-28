@@ -85,12 +85,9 @@ const hero = card($('one'));
   const first = p.textContent;
   hero.engine.on((type, id) => {
     if (type !== 'niche' && (type !== 'item' || id !== ID)) return;
-    const s = hero.one().status;
-    if (s === 'sending') p.textContent = 'It waits five seconds before it goes, so you can still take it back.';
-    else if (s === 'sent' || s === 'skipped') {
-      p.textContent = s === 'sent' ? 'Finished work gets smaller. ' : 'Skipped. Nothing was sent. ';
-      p.append(hero.again());
-    } else p.textContent = first;
+    const item = hero.one();
+    p.textContent = ['sending', 'sent', 'skipped'].includes(item.status) ? fate(item, hero.engine.state.settings) : first;
+    if (['sent', 'skipped'].includes(item.status)) p.append(' ', hero.again());
   });
 })();
 
@@ -221,7 +218,7 @@ mountControls($('panel3'), charge.engine, { onToast: toast });
       const same = [...said.children].map((n) => n.firstChild.data).join('\n') === text.join('\n');
       if (!same) {
         at = 0;
-        $('saidTo').textContent = out.grounded ? item.text : 'That is not on your page now, so ReplyLive asks you:';
+        $('saidTo').textContent = out.grounded ? item.text : 'That is no longer on your page, so ReplyLive asks you:';
         said.replaceChildren(...text.map((words, i) => {
           const n = el(out.grounded ? `<button type="button" lang="${lang}"></button>` : '<p></p>');
           n.append(words);
