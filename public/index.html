@@ -42,9 +42,16 @@
     </section>
   </div>
 
+  <section class="speak">
+    <h2><span id="speakQ" dir="auto"></span> <span id="speakN"></span></h2>
+    <p>ReplyLive answers in the language your viewer used. You can pick another one on any reply.</p>
+    <dl id="tongues"></dl>
+  </section>
+
   <section class="charge">
-    <div class="charge-side"><h2>You stay in charge</h2><div class="slab" id="panel3"></div></div>
-    <div class="charge-lane"><p class="fate" id="fate">These are the real controls. Turn something off or add a topic, and see what happens to this message.</p><div class="lead" id="card3"></div></div>
+    <h2>You stay in charge</h2>
+    <div class="charge-lane"><div class="rows" id="row3" inert></div><p class="fate" aria-live="polite"><span id="fate">What happens to this message if you turn something off, or add a topic? These are the real controls, so try it.</span></p><div class="lead" id="card3"></div></div>
+    <div class="charge-side"><div class="slab" id="panel3"></div></div>
   </section>
 
   <section class="only"><h2>If the answer is not in your information box, ReplyLive asks you and writes nothing.</h2></section>
@@ -53,9 +60,10 @@
     <div class="knows-side">
       <h2>It only knows what you told it</h2>
       <p>This is a page you write. Change the lit line and the reply changes with it. Delete the line and ReplyLive asks you.</p>
-      <p class="said" id="said" aria-live="polite"></p>
+      <div class="said" aria-live="polite"><p id="saidTo"></p><div id="said"></div></div>
     </div>
     <div class="knows-page"><div class="paper" id="paper4"></div></div>
+    <svg class="thread" id="thread" aria-hidden="true"><path pathLength="1"/></svg>
   </section>
 
   <section class="build" id="build">

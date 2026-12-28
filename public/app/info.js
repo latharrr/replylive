@@ -12,25 +12,19 @@ const HINT = {
   Links: 'Links you are happy for ReplyLive to share',
 };
 
-// Lights the words of a line that a reply used, inside editable text and without changing it.
+// Lights the words of a line that a reply used, inside editable text and without changing it. Returns where they are.
 export function lightLine(root, src) {
-  if (!window.Highlight || !CSS.highlights) return;
-  CSS.highlights.delete('source-line');
-  if (!src) return;
-  const box = [...root.querySelectorAll('.write')].find((w) => w.dataset.title === src.section);
+  const lit = [];
+  const box = src && [...root.querySelectorAll('.write')].find((w) => w.dataset.title === src.section);
   const walker = box && document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-  for (let n = walker && walker.nextNode(); n; n = walker.nextNode()) {
+  for (let n = walker && walker.nextNode(); n && !lit.length; n = walker.nextNode()) {
     const at = n.data.indexOf(src.line);
-    if (at < 0) continue;
-    CSS.highlights.set('source-line', new Highlight(...matches(src.words, src).map(([, , c, d]) => {
-      const range = new Range();
-      range.setStart(n, at + c);
-      range.setEnd(n, at + d);
-      return range;
-    })));
-    return;
+    if (at >= 0) lit.push(...matches(src.words, src).map(([, , c, d]) => span(n, at + c, at + d)));
   }
+  if (window.Highlight && CSS.highlights) CSS.highlights.set('source-line', new Highlight(...lit));
+  return lit;
 }
+export const span = (node, from, to) => { const r = new Range(); r.setStart(node, from); r.setEnd(node, to); return r; };
 
 export function mountPaper(root, sections, onEdit) {
   root.innerHTML = sections.map((s, i) => `<section><h2 id="sec-${root.id}-${i}">${esc(s.title)}</h2><div class="write" role="textbox" aria-multiline="true" aria-labelledby="sec-${root.id}-${i}" contenteditable="plaintext-only" dir="auto" data-title="${esc(s.title)}" data-empty="${esc(HINT[s.title] || 'Anything a viewer might ask about')}">${esc(s.text)}</div></section>`).join('');

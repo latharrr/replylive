@@ -11,7 +11,7 @@ const R = require('../public/app/rules');
 globalThis.window = { Rules: R, Flow: require('../public/app/flow') };
 
 const open = (file) => fs.readFileSync(path.join(__dirname, '../public', file), 'utf8');
-const modules = Promise.all([import('../public/app/niches.js'), import('../public/app/sample.js')]).then((m) => Object.assign({}, ...m));
+const modules = Promise.all([import('../public/app/niches.js'), import('../public/app/sample.js'), import('../public/app/fate.js')]).then((m) => Object.assign({}, ...m));
 // Timers and the clock are the test's own, or the engine's interval would keep the process alive.
 const clock = (t) => t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: Date.now() });
 const pass = async (t, ms) => { for (let i = 0; i < ms; i += 50) { t.mock.timers.tick(50); await new Promise(setImmediate); } };
@@ -50,6 +50,55 @@ test('every creator has a full set of messages, and theirs comes first', async (
   const all = new SampleEngine('teaching', sampleItems('teaching', now).concat(sampleHistory('teaching', now)));
   assert.deepStrictEqual([...new Set([...all.items.values()].map((i) => i.status))].sort(), ['blocked', 'drafting', 'fact', 'failed', 'new', 'ready', 'sent']);
   assert.match(open('app/states.js'), /status: 'sending'/); // the eighth state is on the states page
+});
+
+test('the sentence beside the controls says what the engine then does', async (t) => {
+  clock(t);
+  const { NICHES, SampleEngine, sampleItems, LEAD, fate } = await modules;
+  for (const id of Object.keys(NICHES)) {
+    const lead = () => sampleItems(id, Date.now())[0];
+    const [other] = R.CHANNELS.filter((c) => c !== NICHES[id].channel);
+    const topic = lead().text.split(/[\s?]+/).sort((a, b) => b.length - a.length)[0];
+    // What is changed, what the sentence says, what becomes of this message, and of the next one like it.
+    const cases = [
+      [{}, /waits here until you approve it/, 'ready', 'ready'],
+      [{ automation: false }, /draft stays here, and nothing new is drafted/, 'ready', 'new'],
+      [{ channels: { [NICHES[id].channel]: false } }, /draft stays here, but the next \w+ message will wait with no draft/, 'ready', 'new'],
+      [{ channels: { [other]: false } }, /Nothing changes for this message/, 'ready', 'ready'],
+      [{ approvalFirst: false }, /still waits for you, but the next one like it goes out 10 seconds after it is drafted, unless you press Undo/, 'ready', 'sending'],
+      [{ automation: false, approvalFirst: false }, /nothing new is drafted/, 'ready', 'new'],
+      [{ blockedTopics: [topic] }, /yours to write and there is no draft/, 'blocked', 'blocked'],
+    ];
+    for (const [patch, says, mine, next] of cases) {
+      const engine = new SampleEngine(id, [lead()]);
+      const item = engine.items.get(LEAD);
+      await engine.set(patch);
+      await pass(t, 2500);
+      assert.strictEqual(item.status, mine, id + JSON.stringify(patch));
+      assert.match(fate(item, engine.state.settings), says);
+      const after = engine.items.get(engine.arrive(Object.assign(lead(), { id: 'next' })));
+      await pass(t, 2500);
+      assert.strictEqual(after.status, next, 'the next one: ' + id + JSON.stringify(patch));
+      if (next === 'sending') assert.strictEqual(after.holdMs, 10000);
+      await pass(t, 12000);
+      assert.strictEqual(item.status, mine, 'later: ' + id + JSON.stringify(patch));
+    }
+    const engine = new SampleEngine(id, [lead()]);
+    const item = engine.items.get(LEAD);
+    const at = () => fate(item, engine.state.settings);
+    await engine.set({ blockedTopics: [topic], automation: false });
+    await engine.set({ blockedTopics: [] });
+    assert.match(at(), /no draft until you turn Automation back on/);
+    await engine.set({ automation: true });
+    await pass(t, 2500);
+    assert.match(at(), /waits here until you approve it/);
+    await engine.run(LEAD, 'approve', { text: item.draft });
+    assert.match(at(), /goes out in 5 seconds, unless you press Undo/);
+    assert.strictEqual(item.holdMs, 5000);
+    await pass(t, 6000);
+    assert.strictEqual(item.status, 'sent');
+    assert.match(at(), /would have it now/);
+  }
 });
 
 test('nothing goes out until someone approves it', async (t) => {

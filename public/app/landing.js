@@ -1,10 +1,12 @@
 // The landing page runs the dashboard's own item, queue, controls and rules on made up messages.
-import { createItem, el, mark, calm } from './item.js';
+import { createItem, el, esc, mark, calm, matches, EASE } from './item.js';
 import { Queue } from './queue.js';
 import { mountControls } from './controls.js';
-import { mountPaper, lightLine } from './info.js';
+import { mountPaper, lightLine, span } from './info.js';
 import { SampleEngine, sampleItems, sampleInfo, sampleDraft, LEAD as ID } from './sample.js';
 import { NICHES, nicheIn } from './niches.js';
+import { LANGS, TAG } from './languages.js';
+import { fate } from './fate.js';
 
 const R = window.Rules;
 const $ = (id) => document.getElementById(id);
@@ -50,7 +52,12 @@ function card(root) {
   const one = () => engine.items.get(ID);
   filled(() => engine.use(niche, seed(), { live: true }));
   const back = () => { const i = one(); Object.assign(i, { status: i.topic ? 'blocked' : i.draft || i.sentText ? 'ready' : 'fact', draft: i.sentText || i.draft, sentText: null, holdUntil: null, was: null }); engine.emit('item', ID); };
-  return { engine, queue, one, back };
+  const again = () => {
+    const b = el('<button class="text" type="button">Bring it back</button>');
+    b.addEventListener('click', () => { back(); queue.focusOpen(); });
+    return b;
+  };
+  return { engine, queue, one, back, again };
 }
 /* Cards that are only looked at. */
 const idle = { edits: new Map(), facts: new Map(), now: Date.now, act() {}, toggle() {}, pick() {}, resized() {}, sections: () => [], saveFact() {} };
@@ -75,9 +82,7 @@ const hero = card($('one'));
     if (s === 'sending') p.textContent = 'It waits five seconds before it goes, so you can still take it back.';
     else if (s === 'sent' || s === 'skipped') {
       p.textContent = s === 'sent' ? 'Finished work gets smaller. ' : 'Skipped. Nothing was sent. ';
-      const again = el('<button class="text" type="button">Bring it back</button>');
-      again.addEventListener('click', hero.back);
-      p.append(again);
+      p.append(hero.again());
     } else p.textContent = first;
   });
 })();
@@ -90,26 +95,101 @@ filled(() => {
   $('rows').replaceChildren(...[...spare.items.values()].sort(R.byUrgency(now)).map((i) => createItem(i, idle).node));
 });
 
-/* The real controls, over a card of their own. */
+/* One question, answered in every language ReplyLive writes. */
+filled(() => {
+  const [item] = seed();
+  const asked = R.detectLang(item.text);
+  $('speakQ').textContent = item.text;
+  $('speakQ').lang = TAG[asked];
+  $('speakN').textContent = `The same answer in ${['', 'one', 'two', 'three', 'four'][LANGS.length]} languages.`;
+  const info = R.serializeInfo(sampleInfo(niche));
+  $('tongues').innerHTML = LANGS.map((lang) => `<div lang="${TAG[lang]}"><dt>${lang}${lang === asked ? '<span lang="en">, detected</span>' : ''}</dt><dd>${esc(sampleDraft(item, { lang, info, facts: hero.engine.facts }).reply)}</dd></div>`).join('');
+});
+
+/* What happens if: the real controls over a card of their own, and one sentence on what they mean for it. */
 const charge = card($('card3'));
 mountControls($('panel3'), charge.engine, { onToast: toast });
+(function happens() {
+  const says = $('fate');
+  const first = says.textContent;
+  let row; // on a phone the message is one line
+  const fresh = () => { says.textContent = first; row = createItem(charge.one(), idle); $('row3').replaceChildren(row.node); };
+  fresh();
+  charge.engine.on((type, id) => {
+    if (type === 'niche') return fresh();
+    if (type !== 'settings' && (type !== 'item' || id !== ID)) return;
+    const item = charge.one();
+    row.update(item);
+    const text = fate(item, charge.engine.state.settings);
+    if (text) says.textContent = text;
+    if (['sent', 'skipped'].includes(item.status)) says.append(' ', charge.again());
+  });
+})();
 
-/* The information box, and the reply it allows. */
+/* The information box, and the reply it allows. A thread runs from the reply's words to the line they came from. */
 (function knows() {
+  const section = $('knows');
+  const said = $('said');
+  const thread = $('thread').firstElementChild;
+  let sources = [];
+  let at = 0;
+  let seen = still;
   let timer;
+
+  function trace(draws) {
+    const src = sources[at];
+    const line = lightLine($('paper4'), src);
+    const words = line.length ? matches(src.words, src).map(([a, b]) => span(said.children[at].firstChild, a, b)) : [];
+    if (CSS.highlights) words.forEach((r) => CSS.highlights.get('source-line').add(r));
+    if (!words.length || !seen) return thread.setAttribute('d', '');
+    const o = section.getBoundingClientRect();
+    const a = [...words.at(-1).getClientRects()].at(-1);
+    const b = line[0].getClientRects()[0];
+    // Along the foot of the words, across the gap beside the page (or down the margin of a phone), then along the foot of the line.
+    const out = wide.matches ? 1 : -1;
+    const x = wide.matches ? $('paper4').getBoundingClientRect().left - o.left - 28 : 7;
+    const [y1, y2] = [a.bottom - o.top, b.bottom - o.top];
+    const r = Math.min(12, Math.abs(y2 - y1) / 2);
+    const down = Math.sign(y2 - y1) * r;
+    thread.setAttribute('d', `M${(out > 0 ? a.left : a.right) - o.left} ${y1}H${x - out * r}q${out * r} 0 ${out * r} ${down}V${y2 - down}q0 ${down} ${r} ${down}H${b.right - o.left}`);
+    if (draws && !still) thread.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 600, easing: EASE });
+  }
+
   filled(() => {
     clearTimeout(timer);
     const box = sampleInfo(niche);
     const [item] = seed();
+    const lang = TAG[item.lang || R.detectLang(item.text)];
     const write = () => {
       const page = read();
       const out = sampleDraft(item, { facts: hero.engine.facts, info: R.serializeInfo(box.map((s) => page.find((x) => x.title === s.title) || s)) });
-      $('said').textContent = out.grounded ? out.reply : out.question;
-      lightLine($('paper4'), out.grounded ? out.sources[0] : null);
+      sources = out.grounded ? out.sources : [];
+      const text = out.grounded ? sources.map((s) => s.words) : [out.question];
+      const same = [...said.children].map((n) => n.firstChild.data).join('\n') === text.join('\n');
+      if (!same) {
+        at = 0;
+        $('saidTo').textContent = out.grounded ? item.text : 'That is not on your page now, so ReplyLive asks you:';
+        said.replaceChildren(...text.map((words, i) => {
+          const n = el(out.grounded ? `<button type="button" lang="${lang}"></button>` : '<p></p>');
+          n.append(words);
+          if (!out.grounded) return n;
+          n.append(el(`<span class="sr" lang="en"> This comes from ${esc(sources[i].section)}.</span>`));
+          const pick = () => { at = i; trace(true); };
+          n.addEventListener('click', pick);
+          n.addEventListener('focus', () => at !== i && pick());
+          n.addEventListener('pointerenter', () => at !== i && pick());
+          return n;
+        }));
+      }
+      trace(!same);
     };
-    const read = mountPaper($('paper4'), box.filter((s) => s.text).slice(0, 3), () => { clearTimeout(timer); timer = setTimeout(write, 500); });
+    const read = mountPaper($('paper4'), box.filter((s) => s.text).slice(0, 3), () => { trace(); clearTimeout(timer); timer = setTimeout(write, 500); });
+    said.replaceChildren();
     write();
   });
+  new IntersectionObserver(([e], watch) => { if (e.isIntersecting) { watch.disconnect(); seen = true; trace(true); } }, { threshold: 0.5 }).observe($('paper4'));
+  addEventListener('resize', () => trace());
+  document.fonts.addEventListener('loadingdone', () => trace());
 })();
 
 /* The dashboard. Its parts lie apart and faint, then come together as one flat page. */
