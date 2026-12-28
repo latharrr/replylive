@@ -85,7 +85,7 @@ export function mountControls(root, engine, options) {
     const hit = caught(t);
     const drafts = hit.filter((i) => i.draft).length;
     await save({ blockedTopics: s().blockedTopics.concat(t) });
-    $('.caught').textContent = hit.length ? t + ' catches ' + R.plural(hit.length, 'message', 'messages') + ' in your queue.' + (drafts ? ' ' + R.plural(drafts, 'draft was', 'drafts were') + ' withdrawn.' : '') : t + ' catches nothing in your queue right now.';
+    $('.caught').textContent = hit.length ? t + ' catches ' + R.plural(hit.length, 'message', 'messages') + ' in your queue.' + (drafts ? ' ' + R.plural(drafts, 'draft was', 'drafts were') + ' removed.' : '') : t + ' catches nothing in your queue right now.';
   }
   $('.never form').addEventListener('submit', (e) => { e.preventDefault(); add(input.value); input.value = ''; });
   $('.topics').addEventListener('click', (e) => {

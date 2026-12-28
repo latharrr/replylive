@@ -50,7 +50,11 @@ test('one message can ask two things, and a rewrite can be shorter or warmer', a
   const say = (text, instruction) => sampleDraft({ text }, { info, instruction }).reply;
   assert.strictEqual(say('How much is it, and when does it start?'), "It's ₹4,999. You pay once and keep all 24 lessons. A new group starts on the first Monday of every month.");
   assert.strictEqual(say('What camera do you use?', 'shorter'), 'A Sony ZV-E10.');
-  assert.strictEqual(say('What camera do you use?', 'warmer'), 'A Sony ZV-E10 with a 16 mm lens. Thanks for watching!');
+  assert.strictEqual(say('What camera do you use?', 'warmer'), 'A Sony ZV-E10 with a 16 mm lens. Thanks for asking!');
+  // Shorter must still answer the question.
+  assert.strictEqual(say('Which days do you upload?', 'shorter'), 'New videos go up every Tuesday and Friday.');
+  assert.strictEqual(say('Where do you put the light?', 'shorter'), 'Put one light to your side.');
+  assert.strictEqual(say('Who should we write to about a collab?', 'shorter'), 'Please email hello@noraellis.example.');
 });
 
 test('nothing goes out until someone approves it', async (t) => {

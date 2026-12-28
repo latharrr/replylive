@@ -16,8 +16,8 @@ const INFO = [
 I film on a Sony ZV-E10 with a 16 mm lens.
 My microphone is a Rode Wireless GO II, clipped to my collar.
 I edit in DaVinci Resolve. The free version is enough to start.
-New videos go up every Tuesday and Friday.
-In a small room, sit a metre away from the wall and put one light to your side.` },
+New videos go up every Tuesday and Friday, around 6 pm.
+In a small room, put one light to your side, and sit a metre away from the wall.` },
   { title: 'Prices', text: 'The filming course is ₹4,999. You pay once and keep all 24 lessons.' },
   { title: 'Course', text: `A new group starts on the first Monday of every month.
 The course is made for beginners. A phone is enough to follow along.
@@ -37,11 +37,11 @@ const FACTS = [
   { asks: /next|start|batch|group/i, section: 'Course', question: 'When does the next group start?', finds: /^(a new group .+)/i, say: (x) => up(x) },
   { asks: /beginner|experience|phone/i, section: 'Course', question: 'Is the course right for a beginner?', finds: /course is (made .+)/i, say: (x) => `Yes, it's ${x}` },
   { asks: /how long/i, section: 'Course', question: 'How long is each lesson?', finds: /^each lesson is (.+)/i, say: (x) => up(x) },
-  { asks: /collab|brand|sponsor|work with/i, section: 'Collabs', question: 'How should brands write to you?', finds: /brand work, (.+)/i, say: (x) => `Thanks for asking. Please ${x}` },
+  { asks: /collab|brand|sponsor|work with/i, section: 'Collabs', question: 'How should brands write to you?', finds: /brand work, (.+)/i, say: (x) => `Please ${x}` },
 ];
 const up = (s) => s[0].toUpperCase() + s.slice(1);
 // Only the first part of what was said.
-const shorter = (s) => s.replace(/^(.+?)(?:[,.]| with| and) .*([.!?])$/, '$1$2');
+const shorter = (s) => s.replace(/^(.+?)(?:[,.]| with) .*([.!?])$/, '$1$2');
 
 // The queue shows the oldest first.
 const QUEUE = [
@@ -76,7 +76,7 @@ export function sampleDraft(item, o) {
     else if (o.fact) sources.push({ section: 'Your answer', line: o.fact, words: o.fact });
     else return { grounded: false, question: f.question, section: f.section };
   }
-  const reply = sources.map((s) => s.words).concat(/warm/i.test(o.instruction || '') ? 'Thanks for watching!' : []).join(' ');
+  const reply = sources.map((s) => s.words).concat(/warm/i.test(o.instruction || '') ? 'Thanks for asking!' : []).join(' ');
   return { grounded: true, reply, sources, section: hits[0] ? hits[0].section : 'About me' };
 }
 

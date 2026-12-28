@@ -59,7 +59,7 @@ function go(next, from) {
   for (const v of Object.keys(VIEWS)) $('view-' + v).hidden = v !== view;
   document.querySelectorAll('[data-view]').forEach((b) => { if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (location.hash.slice(1) !== view) history.replaceState(null, '', view === 'queue' ? location.pathname + location.search : '#' + view);
-  document.title = VIEWS[view] + (engine.sample ? ' | ReplyLive sample dashboard' : ' | ReplyLive');
+  document.title = VIEWS[view] + (engine.sample ? ' | ReplyLive demo' : ' | ReplyLive');
   $('mid').scrollTop = 0;
   if (view === 'sent') paintSent();
   if (view === 'queue') queue.layout();
@@ -166,7 +166,7 @@ function paintAccounts() {
       return `<button class="account${a.connected && !a.problem ? '' : ' off'}" type="button" data-channel="${c}">${mark(c)}<span>${R.CHANNEL_NAME[c]}</span><small>${esc(health)}</small></button>`;
     }).join('');
   });
-  document.querySelectorAll('.side-foot').forEach((f) => { f.innerHTML = engine.sample ? 'Sample account. Nothing here is sent to anyone.' : esc(engine.state.user.email) + '<form method="post" action="/signout"><button class="text" type="submit">Sign out</button></form>'; });
+  document.querySelectorAll('.side-foot').forEach((f) => { f.innerHTML = engine.sample ? 'This is a demo. Nothing here is sent to anyone.' : esc(engine.state.user.email) + '<form method="post" action="/signout"><button class="text" type="submit">Sign out</button></form>'; });
   paintNotices();
 }
 
