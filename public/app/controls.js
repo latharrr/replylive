@@ -116,7 +116,11 @@ export function mountControls(root, engine, options) {
     const more = R.SUGGESTED_TOPICS.filter((t) => !topics.some((x) => x.toLowerCase() === t.toLowerCase()));
     $('.suggest').innerHTML = more.length ? '<span>Often added:</span> ' + more.map((t) => `<button class="text" type="button" data-topic="${esc(t)}">${esc(t)}</button>`).join(' ') : '';
   }
-  engine.on((type) => { if (type === 'settings' || type === 'reset') paint(); recount(); });
+  engine.on((type) => {
+    if (type === 'niche') { confirm.hidden = true; $('.caught').textContent = ''; }
+    if (type === 'settings' || type === 'reset' || type === 'niche') paint();
+    recount();
+  });
   paint();
   return { paint, add, recount };
 }

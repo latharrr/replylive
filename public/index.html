@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ReplyLive. Replies that sound like you</title>
+<title>ReplyLive. They ask in Hinglish. You answer in Hinglish.</title>
 <meta name="description" content="ReplyLive drafts replies to your Instagram, WhatsApp and YouTube messages, using only what you told it. You approve each one before it goes out.">
 <meta name="theme-color" content="#F3F4F2">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ReplyLive">
-<meta property="og:title" content="Replies that sound like you">
+<meta property="og:title" content="They ask in Hinglish. You answer in Hinglish.">
 <meta property="og:description" content="Drafts for your Instagram, WhatsApp and YouTube messages, using only what you told it. You approve each one before it goes out.">
 <meta property="og:url" content="https://app.143.lat">
 <link rel="icon" href="/app/mark.svg" type="image/svg+xml">
@@ -25,11 +25,17 @@
 </header>
 <main id="main">
   <section class="hero">
+    <h1><span>They ask in</span> <span><span data-lang>Hinglish</span>.</span> <span>You answer in</span> <span><span data-lang>Hinglish</span>.</span></h1>
     <div class="hero-side">
-      <h1><span class="sr">Replies that sound like you, in Hinglish, Hindi, English and Tamil</span><span aria-hidden="true">Replies that<br> sound like you,<br> in <span class="word" id="word"></span></span></h1>
-      <p>ReplyLive drafts answers to your comments, DMs and live chat. You read them, change what you like, and send.</p>
-      <div class="hero-do"><a class="btn ink" href="/demo">Open the sample dashboard</a>
-        <button class="btn" id="still" type="button" aria-label="Pause the changing language"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="pause" d="M2 1h3v10H2zM7 1h3v10H7z"/><path class="play" d="M2.5 1 11 6l-8.5 5z"/></svg><span>Pause</span></button></div>
+      <p>ReplyLive drafts replies to your Instagram, WhatsApp and YouTube messages. While Approval first is on, nothing is sent until you approve it.</p>
+      <div class="hero-do"><a class="btn ink" href="/signin">Connect a channel</a><a class="btn" href="/demo">Try the sample dashboard</a></div>
+      <fieldset class="makes" id="makes"><legend>What do you make?</legend><div>
+        <label><input type="radio" name="for" value="teaching" autocomplete="off" checked><span>Teaching</span></label>
+        <label><input type="radio" name="for" value="food" autocomplete="off"><span>Food</span></label>
+        <label><input type="radio" name="for" value="travel" autocomplete="off"><span>Travel</span></label>
+        <label><input type="radio" name="for" value="music" autocomplete="off"><span>Music classes</span></label>
+        <label><input type="radio" name="for" value="shop" autocomplete="off"><span>Small shop</span></label>
+      </div></fieldset>
     </div>
     <div class="hero-item"><div class="slot" data-slot="hero"></div>
       <div class="trip" id="trip"><div id="one"></div><p class="aside" id="oneNote">Go on, press it. This is the real reply card with a made up message, so nothing leaves this page.</p></div></div>
@@ -88,7 +94,7 @@
 
   <section class="close">
     <div class="words"><h2>Clear a sample queue before you connect anything.</h2>
-      <a class="btn" href="/demo">Open the sample dashboard</a></div>
+      <a class="btn" href="/demo">Try the sample dashboard</a></div>
     <div class="slot" data-slot="close"></div>
   </section>
 </main>

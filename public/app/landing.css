@@ -3,7 +3,7 @@ html, body { height: auto; }
 body { overflow: visible; overflow-x: clip; }
 main { position: relative; overflow-x: clip; } /* or a phone widens the page to fit the card while it is off to the side */
 .top { display: flex; justify-content: space-between; align-items: center; }
-:root { --card: min(546px, 47vw); --h: 430px; }
+:root { --card: min(560px, 47vw); --h: 372px; }
 .top, main > section:not(.build, .charge, .close), .foot { width: min(100% - 64px, 1240px); margin-inline: auto; }
 .charge, .close { padding-inline: max(32px, (100% - 1240px) / 2); }
 .top { padding: 18px 0; }
@@ -22,21 +22,32 @@ main .words p, .hero-side p { font-size: var(--t18); line-height: 1.5; color: va
 .aside { position: absolute; margin-top: 14px; padding-inline: 24px; font-size: var(--t13); color: var(--ink-soft); text-wrap: balance; opacity: 0; visibility: hidden; transition: opacity 120ms, visibility 0s 120ms; }
 .aside:is(.home, .on) { opacity: 1; visibility: visible; transition: opacity 120ms; }
 
-/* 1. A sentence that holds still while its last word changes, and the card that changes with it. */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) var(--card); gap: 0 56px; align-items: center; min-height: min(100svh - 80px, 720px); padding: 24px 0 72px; }
-.hero h1 { font-size: clamp(38px, 5.5vw, 80px); font-weight: 600; line-height: 1.12; letter-spacing: -0.03em; margin-bottom: 8px; }
-.word { position: relative; display: inline-grid; perspective: 600px; letter-spacing: -0.015em; }
-.word > span { grid-area: 1 / 1; visibility: hidden; justify-self: start; padding: 0 0.08em; backface-visibility: hidden; }
-.word > .on { visibility: visible; }
-.word > .box { visibility: visible; justify-self: start; align-self: stretch; margin: 0.03em 0 0.07em; background: rgb(23 25 28 / 0.1); box-shadow: inset 0 0 0 1.5px var(--ink); transform: scaleX(0); transform-origin: 0 0; }
-.word > .cursor { visibility: visible; position: absolute; left: 0; top: calc(100% + 0.14em + 6px); width: 22px; height: 22px; padding: 0; opacity: 0; z-index: 2; }
-.hero-side { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
-.hero-side p { max-width: 44ch; }
+/* 1. Two sentences that end on the same word, one exactly over the other. */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) var(--card); gap: clamp(24px, 5vh, 52px) 56px; padding: clamp(8px, 3vh, 36px) 0 72px; }
+.hero h1 { grid-column: 1 / -1; display: grid; grid-template-columns: max-content 1fr; column-gap: 0.23em; font-size: min(7.4vw, 11vh, 104px); font-weight: 600; line-height: 1.04; letter-spacing: -0.03em; }
+.hero h1 > :nth-child(odd) { justify-self: end; }
+.hero-side { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; padding-bottom: 66px; }
+.hero-side p { max-width: 40ch; }
 .hero-do { display: flex; flex-wrap: wrap; gap: 10px; }
-#still { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; background: none; }
-#still svg { width: 12px; height: 12px; fill: currentColor; }
-#still:not(.paused) .play, #still.paused .pause { display: none; }
-.hero-item .slot { height: calc(var(--h) + 66px); min-height: 500px; }
+.hero-item .slot { height: calc(var(--h) + 66px); }
+.makes { min-width: 0; margin: auto 0 0; padding: 0; border: 0; }
+.makes legend { padding: 0; font-weight: 600; }
+.makes > div { display: flex; flex-wrap: wrap; gap: 0 24px; margin-bottom: -9px; }
+.makes label { position: relative; display: inline-flex; align-items: center; min-height: 44px; font-size: var(--t18); color: var(--ink-soft); }
+.makes label:hover { color: var(--ink); }
+.makes input { position: absolute; inset: 0 -6px; width: calc(100% + 12px); height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.makes input + span { border-bottom: 2px solid transparent; }
+.makes :checked + span { border-color: currentColor; color: var(--ink); }
+.makes :focus-visible + span { outline: 2px solid var(--ink); outline-offset: 4px; }
+
+/* The card is as tall for one creator as for the next, and its buttons stay where they were. */
+.item.open:not([data-status=sent]) .body:is(.trip *, .still .slot *) { min-height: var(--tall); grid-template-rows: repeat(3, auto) 1fr; }
+main .item.open:not([data-status=sent]) .work { display: flex; flex-direction: column; }
+main .item.open:not([data-status=sent]) .actions { margin-top: auto; padding-top: 16px; }
+
+/* Another creator fades in over the last one. Both are drawn at once, so nothing is ever blank. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; }
 
 /* 2. Cards slide down three lines into one list. */
 .merge { display: grid; grid-template-columns: minmax(0, 1fr) var(--card); gap: 0 56px; align-items: center; padding: 60px 0 88px; }
@@ -114,19 +125,20 @@ details p { max-width: 62ch; padding-bottom: 22px; font-size: 16px; line-height:
 .board .account .mark { grid-row: 1 / 3; width: 18px; height: 18px; }
 .board .side .account > :not(.mark) { position: static; width: auto; height: auto; clip-path: none; }
 
-@media (min-width: 901px) and (max-width: 1160px) { .close .slot { height: 315px; } main .actions { gap: 6px; } main .actions .btn { padding-inline: 10px; } }
+@media (min-width: 901px) and (max-width: 1160px) { .makes > div { gap: 0 20px; } .makes label { font-size: var(--t15); } .close .slot { height: 315px; } main .actions { gap: 6px; } main .actions .btn { padding-inline: 10px; } }
 
 @media (max-width: 900px) {
-  :root { --card: min(100vw - 16px, 560px); }
+  :root { --card: min(100vw - 16px, 560px); --h: 437px; }
   .top, main > section:not(.build, .charge, .close), .foot, .build-words { width: calc(100% - 32px); }
   .charge, .close { padding-inline: 16px; }
   .hero-item, .merge > .flow, .slot, .charge-queue { width: var(--card); margin-inline: calc((100% - var(--card)) / 2); }
   .hero-item > .slot, .flow > .slot, .board .slot { margin-inline: 0; }
   main .words p, .hero-side p { font-size: 16px; }
   .hero, .merge, .knows, .close { display: block; }
-  .hero { min-height: 0; padding: 20px 0 40px; }
-  .hero h1 { font-size: clamp(38px, 12vw, 64px); }
-  .hero-side { gap: 16px; margin-bottom: 26px; }
+  .hero { padding: 12px 0 40px; }
+  .hero h1 { margin-bottom: 14px; font-size: min(8.9vw, 64px); }
+  .hero-side { gap: 18px; margin-bottom: 14px; padding: 0; }
+  .makes { width: 100%; margin: 4px 0 0; } .makes > div { margin: 0; } .makes label { font-size: var(--t15); }
   .merge { padding: 40px 0 56px; } .merge .flow { margin-top: 28px; }
   .charge { display: flex; flex-direction: column; padding-block: 56px; }
   .charge-side, .charge-lane { display: contents; }
@@ -148,6 +160,8 @@ details p { max-width: 62ch; padding-bottom: 22px; font-size: 16px; line-height:
   .asked { padding: 40px 0 56px; } .asked > div { width: 100%; }
   .close { padding-block: 56px; } .close .slot { height: 273px; margin-top: 32px; }
 }
+@media (max-width: 480px) { .makes > div { justify-content: space-between; gap: 0 12px; } }
+@media (max-width: 389px) { .hero-do { gap: 8px; } .hero-do .btn { padding-inline: 9px; } }
 
 /* Reduced motion: every part of the story is on the page at once and nothing travels. */
 .still .build { height: auto; }

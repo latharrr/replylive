@@ -1,32 +1,19 @@
 // Every state of the activity item on one page, built from the same component the queue uses.
 import { createItem } from './item.js';
-import { SampleEngine, sampleItems } from './sample.js';
+import { SampleEngine, sampleItems, sampleHistory, LEAD } from './sample.js';
 
 const now = Date.now();
-const base = Object.fromEntries(sampleItems(now).map((i) => [i.id, i]));
-const engine = new SampleEngine([], {});
+const engine = new SampleEngine('teaching', sampleItems('teaching', now));
+const is = (id, extra) => Object.assign({}, engine.items.get(id), extra);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ctx = (extra) => Object.assign({
   edits: new Map(), facts: new Map(), now: () => Date.now(), act: (id, name, p) => engine.act(id, name, p), toggle() {}, pick() {}, resized() {},
   sections: () => engine.state.info.map((s) => s.title), saveFact() {},
 }, extra);
 
-const src = [{ section: 'Prices', line: 'Zip hoodie: ₹1,299, sizes S to XXL.', words: 'Zip hoodie ₹1,299 ka hai.' }, { section: 'Shipping', line: 'Cash on delivery is available for ₹50 extra.', words: 'Haan, COD mil jayega, ₹50 extra lagega.' }];
-const reply = 'Zip hoodie ₹1,299 ka hai. Haan, COD mil jayega, ₹50 extra lagega.';
-const STATES = [
-  Object.assign({}, base.s9, { text: 'price', status: 'new' }),
-  Object.assign({}, base.s7, { status: 'drafting', draft: 'अगला बैच 12 जनवरी ' }),
-  Object.assign({}, base.s6, { status: 'ready', draft: reply, sources: src }),
-  Object.assign({}, base.s2, { status: 'fact', question: 'Which microphone do you use?', section: 'About me' }),
-  Object.assign({}, base.s5, { status: 'blocked', topic: 'Refunds' }),
-  Object.assign({}, base.s11, { status: 'sending', draft: 'Haan, preset pack Lightroom mobile mein chalega.', sources: [{ section: 'Prices', line: 'Lightroom preset pack: ₹499. The presets work in Lightroom mobile and desktop.', words: 'Haan, preset pack Lightroom mobile mein chalega.' }], sentText: 'Haan, preset pack Lightroom mobile mein chalega.', holdMs: 5000 }),
-  Object.assign({}, base.s14, { status: 'sent', sentText: 'ஜிப் ஹூடியின் விலை ₹1,299.', draft: 'ஜிப் ஹூடியின் விலை ₹1,299.', sentAt: now - 60000 }),
-  Object.assign({}, base.s13, { status: 'failed', draft: 'Delivery takes 4 to 6 working days.', errorAt: 'send', error: 'x' }),
-];
+const STATES = [is('t17'), is('t18', { draft: 'Live class raat ' }), is(LEAD), is('t3'), is('t7'), is('t19'), sampleHistory('teaching', now)[0], is('t14')];
 const grid = document.getElementById('grid');
 for (const s of STATES) {
-  s.lang = window.Rules.detectLang(s.text);
-  if (s.status === 'sending') s.holdUntil = now + 5000;
   const box = document.createElement('section');
   for (const open of [false, true]) {
     if (open && s.status === 'sent') continue; // a sent reply is one line
@@ -43,7 +30,7 @@ engine.on((type, id) => { if (type === 'item' && card && id === card.item.id) { 
 async function play() {
   const n = ++run;
   const id = 'play' + n;
-  engine.add(Object.assign({}, base.s6, { id, at: Date.now() }));
+  engine.add({ ...is(LEAD), id, at: Date.now(), status: 'new', draft: null, sources: [] });
   const next = createItem(engine.items.get(id), ctx());
   document.getElementById('one').replaceChildren(next.node);
   card = next;

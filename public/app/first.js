@@ -15,7 +15,7 @@ const QUESTIONS = [
   ['How should brands contact you?', 'Collabs'],
 ];
 const EXAMPLES = [
-  { id: 'ex1', channel: 'instagram', kind: 'comment', name: 'Example viewer 1', text: 'bhaiya price kya hai? COD milega kya' },
+  { id: 'ex1', channel: 'instagram', kind: 'comment', name: 'Example viewer 1', text: 'price kya hai?' },
   { id: 'ex2', channel: 'whatsapp', kind: 'dm', name: 'Example viewer 2', text: 'Hi, we are a small brand and would love to do a collab. Who do we write to?' },
   { id: 'ex3', channel: 'youtube', kind: 'comment', name: 'Example viewer 3', text: 'Which camera do you use?' },
 ];
@@ -43,7 +43,7 @@ export function mountFirstRun({ app, view, engine, queue, toast, done }) {
   function about(byQuestion) {
     const asking = byQuestion === true;
     step.innerHTML = `<p class="step-n">Step 2 of 3</p><h1 tabindex="-1">${asking ? 'Four short questions' : 'Tell ReplyLive what it may say'}</h1><p>${asking ? 'Skip any you like. Your answers go into your information box.' : 'Paste anything: your bio, a price list, an old FAQ. ReplyLive answers only from this, and asks you when something is missing.'}</p>
-      <form class="about">${asking ? QUESTIONS.map(([q, s]) => `<label>${q}<input data-section="${s}" dir="auto" autocomplete="off"></label>`).join('') : '<textarea aria-label="About you" dir="auto" placeholder="Hoodie ₹1,299. COD available for ₹50 extra. I shoot on a Sony ZV-E10. For collabs, write to..."></textarea>'}
+      <form class="about">${asking ? QUESTIONS.map(([q, s]) => `<label>${q}<input data-section="${s}" dir="auto" autocomplete="off"></label>`).join('') : '<textarea aria-label="About you" dir="auto" placeholder="I teach physics to Class 11 and 12. Notes are free, the link is in the description. Full course ₹2,999. For brand work, write to..."></textarea>'}
       <div class="line"><button class="btn ink" type="submit">See three drafts</button><button class="text swap" type="button">${asking ? 'Paste something instead' : 'Answer four short questions instead'}</button></div></form>`;
     step.querySelector('.swap').addEventListener('click', () => about(!asking));
     step.querySelector('form').addEventListener('submit', async (e) => {

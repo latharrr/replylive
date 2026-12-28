@@ -224,7 +224,7 @@
   };
   const liveIntent = (text) => Object.keys(LIVE_INTENTS).find((k) => LIVE_INTENTS[k].test(text)) || null;
 
-  // Two questions share one reply only when nothing but filler differs. "hoodie price?" and
+  // Two questions share one reply only when nothing but filler differs. "notes price?" and
   // "course price?" are both about the price, and one answer would be wrong for the other.
   const FILLER = new Set(('a an the is are was of for on in to at it this that what whats how much many does do did you u your i me my we can please pls plz tell sir mam ji bro bhai bhaiya yaar and aur '
     + 'hai hain h ka ki ke ko kya kitna kitne kitni kab mein me pe par se ye yeh wo woh wala wale wali batao bata do dena hoga hogi '

@@ -1,9 +1,10 @@
 // The landing page runs the dashboard's own item, queue, controls and rules on made up messages.
-import { createItem, el, mark, calm, EASE } from './item.js';
+import { createItem, el, mark, calm } from './item.js';
 import { Queue } from './queue.js';
 import { mountControls } from './controls.js';
 import { mountPaper, lightLine } from './info.js';
-import { SampleEngine, SAMPLE_INFO, sampleItems } from './sample.js';
+import { SampleEngine, sampleItems, sampleInfo, LEAD as ID } from './sample.js';
+import { NICHES, nicheIn } from './niches.js';
 
 const R = window.Rules;
 const $ = (id) => document.getElementById(id);
@@ -12,10 +13,6 @@ const clamp = (v) => Math.min(1, Math.max(0, v));
 const smooth = (v) => { const t = clamp(v); return t * t * (3 - 2 * t); };
 const part = (p, a, b) => smooth((p - a) / (b - a));
 const mix = (a, b, t) => a + (b - a) * t;
-
-const now = Date.now();
-const all = Object.fromEntries(sampleItems(now).map((i) => [i.id, i]));
-const some = (...ids) => ids.map((id) => Object.assign({}, all[id]));
 
 let toastTimer;
 function toast(text, undo) {
@@ -33,20 +30,26 @@ function toast(text, undo) {
 }
 const say = (text) => { $('say').textContent = text; };
 
+const now = Date.now();
 const still = calm(); // the still version puts a card in every slot instead of moving one
 const lane = matchMedia('(min-width: 901px)');
 const slot = (name) => document.querySelector(`[data-slot=${name}]`);
 
-/* The one message. It is asked live, so by the app's own rules it comes first in every list below. */
-const ID = 'one';
-const ASKED = { Hinglish: 'bhaiya ye wala hoodie kitne ka hai? COD milega kya', 'हिन्दी': 'ये वाली हुडी कितने की है? COD मिलेगा क्या?', English: 'How much is this hoodie? Is COD available?', 'தமிழ்': 'இந்த ஹூடி விலை என்ன? COD கிடைக்குமா?' };
-const LANGS = Object.keys(ASKED);
-const theOne = (lang) => ({ id: ID, channel: 'youtube', kind: 'live', name: 'rohit_1997', at: now - 60000, lastAt: now + 86400000, where: 'Live: editing your clips', text: ASKED[lang] }); // lastAt keeps it from going stale while someone reads
-const address = { id: 'x1', channel: 'whatsapp', kind: 'dm', name: 'Farida', at: now - 3 * 3600000, where: 'WhatsApp chat', text: 'COD chahiye. Personal address bhej do, main hoodie khud le jaungi' };
-const engine = new SampleEngine();
-engine.state.settings.blockedTopics = ['Refunds'];
-[theOne(LANGS[0]), address, ...some('s5', 's7')].forEach((i) => engine.add(i, true));
+/* One creator at a time. Their first message is the one this page follows, and by the app's own rules it leads every list below. */
+let niche = nicheIn(location.search);
+const seed = (id, list) => sampleItems(id, now)
+  .filter((i) => i.id === ID || NICHES[id][list].includes(i.id))
+  .map((i) => (i.kind === 'live' ? Object.assign(i, { lastAt: now + 86400000 }) : i)); // or a live question goes stale while someone reads
+const fills = []; // everything that has to be filled in again when another creator is chosen
+const filled = (f) => { fills.push(f); f(); };
+
+const engine = new SampleEngine(niche, seed(niche, 'charge'), { live: true });
 const one = () => engine.items.get(ID);
+
+/* Cards that are only looked at. */
+const spare = new SampleEngine(niche);
+const drafted = (id, list) => { spare.use(id, seed(id, list)); return [...spare.items.values()]; };
+const idle = { edits: new Map(), facts: new Map(), now: Date.now, act() {}, toggle() {}, pick() {}, resized() {}, sections: () => [], saveFact() {} };
 
 const lit = (src) => lightLine($('paper4'), src || (stage === 3 && one().sources[0]) || null);
 const only = (root, from, options) => {
@@ -74,8 +77,7 @@ function tell(next) {
   if (want.sent && !kept) {
     engine.flow.stop(ID);
     kept = Object.assign({}, i);
-    const text = i.sentText || i.draft || new SampleEngine([theOne(i.lang)]).items.get(ID).draft;
-    Object.assign(i, { status: 'sent', sentText: text, sentAt: Date.now(), holdUntil: null });
+    Object.assign(i, { status: 'sent', sentText: i.sentText || i.draft || NICHES[niche].reply, sentAt: Date.now(), holdUntil: null });
     engine.emit('item', ID);
     queue.flush();
   } else if (!want.sent && kept) {
@@ -97,7 +99,7 @@ function tell(next) {
   const p = $('oneNote');
   const first = p.textContent;
   engine.on((type, id) => {
-    if (type !== 'item' || id !== ID || stage === 5) return;
+    if (type !== 'niche' && (type !== 'item' || id !== ID || stage === 5)) return;
     const s = one().status;
     p.classList.toggle('on', s === 'sending' || s === 'sent' || s === 'skipped');
     if (s === 'sending') p.textContent = 'It waits five seconds before it goes, so you can still take it back.';
@@ -110,90 +112,28 @@ function tell(next) {
   });
 })();
 
-/* The word. A cursor selects it, it flips away, the next flips in, and the card follows. It rests after one round. */
-(function word() {
-  const root = $('word');
-  const words = LANGS.map((w) => { const s = el('<span></span>'); s.textContent = w; root.append(s); return s; });
-  const box = el('<span class="box"></span>');
-  const cursor = el('<svg class="cursor" viewBox="0 0 24 24"><path d="M4 2l15 11-7 1.2L8.4 21z" fill="#17191C" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>');
-  root.append(box, cursor);
-  words[0].classList.add('on');
-  const button = $('still');
-  let run = !still;
-  let busy = false;
-  let at = 0;
-  let left = words.length;
-  let touched = still;
-  const paint = () => {
-    button.hidden = touched;
-    button.classList.toggle('paused', !run);
-    button.lastElementChild.textContent = run ? 'Pause' : 'Play';
-    button.setAttribute('aria-label', (run ? 'Pause' : 'Play') + ' the changing language');
-  };
-  const go = (node, frames, duration, easing) => node.animate(frames, { duration, easing: easing || EASE, fill: 'forwards' }).finished;
-  const parts = () => [...trip.querySelectorAll('.msg, .draft, .lang-t')]; // only the words change; the rest of the card slides to fit them
-  const steady = () => [...trip.querySelectorAll('.reply-top, .draft, .sources, .actions')].map((n) => [n, n.getBoundingClientRect().top]);
-  async function change(from, to, lang) {
-    const w = from.offsetWidth;
-    box.style.width = w + 'px';
-    await go(cursor, [{ opacity: 0, transform: 'translate(-20px, 30px)' }, { opacity: 1, transform: 'none' }], 320);
-    await Promise.all([go(cursor, [{ opacity: 1, transform: 'none' }, { opacity: 1, transform: `translate(${w}px, 0)` }], 380, 'ease-in-out'), go(box, [{ transform: 'scaleX(0)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 1 }], 380, 'ease-in-out')]);
-    await wait(180);
-    const turn = run; // stopped while the cursor was on its way: the word stays
-    go(box, [{ transform: 'scaleX(1)', opacity: 1 }, { transform: 'scaleX(1)', opacity: 0 }], 120);
-    if (turn) {
-      const faded = parts().map((n) => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' }));
-      await go(from, [{ transform: 'none', opacity: 1 }, { transform: 'rotateX(90deg)', opacity: 0 }], 170, 'ease-in');
-      from.classList.remove('on');
-      from.getAnimations().forEach((a) => a.cancel());
-      to.classList.add('on');
-      const were = steady();
-      if (!touched && stage === 0) { engine.add(theOne(lang), true); engine.emit('item', ID); }
-      faded.forEach((a) => a.cancel());
-      steady().forEach(([n, y], i) => { const d = were[i][1] - y; if (d) n.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 230, easing: EASE }); });
-      parts().forEach((n) => n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 230 }));
-    }
-    go(cursor, [{ opacity: 1, transform: `translate(${w}px, 0)` }, { opacity: 0, transform: `translate(${w + 20}px, 24px)` }], 300);
-    if (!turn) return false;
-    await go(to, [{ transform: 'rotateX(-90deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], 230);
-    to.getAnimations().forEach((a) => a.cancel());
-    return true;
-  }
-  async function play() {
-    if (busy) return;
-    busy = true;
-    await document.fonts.ready;
-    while (run && left) {
-      await wait(2200);
-      if (!run) break;
-      if (document.hidden || moved()) continue;
-      const to = (at + 1) % words.length;
-      if (await change(words[at], words[to], LANGS[to])) { at = to; left--; }
-    }
-    busy = false;
-    run = false;
-    paint();
-  }
-  button.addEventListener('click', () => { run = !run; if (run) { left = left || words.length; play(); } paint(); });
-  const touch = () => { touched = true; run = false; paint(); };
-  ['pointerdown', 'focusin', 'keydown'].forEach((e) => trip.addEventListener(e, touch));
-  paint();
-  if (run) play();
-})();
+/* The words around the card, and the way to the same creator's dashboard. */
+filled(() => {
+  document.querySelectorAll('[data-lang]').forEach((w) => { w.textContent = NICHES[niche].language; });
+  document.querySelectorAll('a[href^="/demo"]').forEach((a) => { a.href = '/demo?for=' + niche; });
+  $('makes').querySelector(`[value=${niche}]`).checked = true;
+});
 
 /* Three lines into one list. The order never changes on the way down, so no card can cross another. */
 const flow = (function () {
   const root = $('flow');
-  const items = some('s3', 's4', 's5', 's7', 's14').sort(R.byUrgency(now));
-  const own = new SampleEngine(items);
-  const ctx = { edits: new Map(), facts: new Map(), now: Date.now, act() {}, toggle() {}, pick() {}, resized() {}, sections: () => [], saveFact() {} };
   const lines = el('<svg class="lines" aria-hidden="true"></svg>');
   root.prepend(lines);
   const marks = R.CHANNELS.map((c) => { const m = el(mark(c)); root.append(m); return m; });
-  const cards = items.map((i, n) => {
-    const node = createItem(own.items.get(i.id), ctx).node;
-    root.append(node);
-    return { node, channel: R.CHANNELS.indexOf(i.channel), twin: items.slice(0, n).some((x) => x.channel === i.channel) };
+  let cards = [];
+  filled(() => {
+    cards.forEach((c) => c.node.remove());
+    const items = drafted(niche, 'merge').filter((i) => i.id !== ID).sort(R.byUrgency(now));
+    cards = items.map((i, n) => {
+      const node = createItem(i, idle).node;
+      root.append(node);
+      return { node, channel: R.CHANNELS.indexOf(i.channel), twin: items.slice(0, n).some((x) => x.channel === i.channel) };
+    });
   });
   const LIST = 170;
   let W; let xs; let paths; let shown; let small;
@@ -234,31 +174,32 @@ const flow = (function () {
   rest.matches = (id) => id !== ID;
   rest.layout();
   mountControls($('panel3'), engine, { onToast: toast });
-  const next = [
-    { channel: 'instagram', kind: 'comment', name: 'vikas.raw', where: 'Reel: winter hoodie drop', text: 'delivery kitne din?' },
-    { channel: 'youtube', kind: 'comment', name: 'Lata', where: 'Video: colour in 10 minutes', text: 'When is the next batch?' },
-    { channel: 'whatsapp', kind: 'dm', name: 'Omkar', where: 'WhatsApp chat', text: 'refund chahiye bhai' },
-    { channel: 'instagram', kind: 'dm', name: 'tara.jpg', where: 'Instagram DM', text: 'which camera do you use?' },
-    { channel: 'youtube', kind: 'comment', name: 'Manoj', where: 'Video: preset pack walkthrough', text: 'मोबाइल में preset चलेगा?' },
-  ];
-  let n = 0;
+  let n;
+  filled(() => { n = 0; });
   $('arrive').addEventListener('click', () => {
-    const id = engine.arrive(Object.assign({}, next[n++ % next.length]));
-    say('A message arrived from ' + engine.items.get(id).name + '.');
+    const next = NICHES[niche].arrivals;
+    const raw = next[n++ % next.length];
+    engine.arrive(Object.assign({}, raw));
+    say('A message arrived from ' + raw.name + '.');
   });
 })();
 
 /* The information box. The draft on the card depends on it. */
 (function knows() {
   let timer;
-  const read = mountPaper($('paper4'), SAMPLE_INFO.slice(0, 3), () => {
+  filled(() => {
     clearTimeout(timer);
-    timer = setTimeout(async () => {
-      await engine.saveInfo(read().concat(SAMPLE_INFO.slice(3)));
-      if (!R.needsYou(one()) || one().status === 'blocked') return;
-      queue.ctx.edits.delete(ID);
-      engine.act(ID, 'draft', {});
-    }, 500);
+    const box = sampleInfo(niche);
+    const read = mountPaper($('paper4'), box.filter((s) => s.text).slice(0, 3), () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const page = read();
+        await engine.saveInfo(box.map((s) => page.find((x) => x.title === s.title) || s));
+        if (!R.needsYou(one()) || one().status === 'blocked') return;
+        queue.ctx.edits.delete(ID);
+        engine.act(ID, 'draft', {});
+      }, 500);
+    });
   });
 })();
 
@@ -271,12 +212,15 @@ const build = (function () {
   const room = section.querySelector('.build-fit');
   const [base, side, list, controls] = [...board.children];
   const place = slot('board');
-  const own = new SampleEngine([theOne(LANGS[0]), ...some('s4', 's7', 's11', 's14')]);
+  const own = new SampleEngine(niche);
   const rows = new Queue({ root: $('queue5'), engine: own, openFirst: false, over: Infinity });
   rows.matches = (id) => id !== ID;
   rows.layout();
   mountControls($('panel5'), own);
-  $('head5').textContent = R.queueSentence([...own.items.values()], own.state.settings, now);
+  filled(() => {
+    own.use(niche, seed(niche, 'board'));
+    $('head5').textContent = R.queueSentence([...own.items.values()], own.state.settings, now);
+  });
   $('accounts5').innerHTML = R.CHANNELS.map((c) => `<div class="account">${mark(c)}<span>${R.CHANNEL_NAME[c]}</span><small>Connected</small></div>`).join('');
   let fit = 1; let top = 0; let run = 1; let bw = 0; let sx = 0; let sy = 0; let k = 1;
   function size() {
@@ -316,7 +260,7 @@ const build = (function () {
     return new DOMMatrix().translate(ox, oy).multiply(see).translate(-ox, -oy).translate(ox, r.top)
       .multiply(turned(flatness(p), tilt)).translate(-bw / 2 + sx, sy, mix(130, 0, part(p, 0.62, 0.86)) * (p < 1 ? 1 : 0)).scale(k);
   }
-  return { size, draw, pose, progress, start: () => top, end: () => top + run };
+  return { own, size, draw, pose, progress, start: () => top, end: () => top + run };
 })();
 
 /* The route. */
@@ -393,21 +337,96 @@ if (still) {
   trip.style.position = 'static';
   ['charge', 'knows'].forEach((n) => only(slot(n), engine));
   only(slot('list'), engine, { openFirst: false }).toggle = () => {};
-  only(slot('board'), new SampleEngine([theOne(LANGS[0])]));
-  const done = new SampleEngine([Object.assign(theOne(LANGS[0]), { status: 'sent', sentText: one().draft, draft: one().draft, sentAt: now })]);
+  only(slot('board'), build.own);
+  const done = new SampleEngine(niche);
   const last = only(slot('close'), done);
-  last.trail = [ID]; last.openId = ID; last.layout();
+  filled(() => {
+    const { reply } = NICHES[niche];
+    done.use(niche, [Object.assign(seed(niche, 'board')[0], { status: 'sent', sentText: reply, draft: reply, sentAt: now })]);
+    last.trail = [ID]; last.openId = ID; last.layout();
+  });
   stage = 3; // the source line stays lit beside the card that uses it
   lit(null);
+}
+
+/* Every creator's card is as tall as the tallest one, so changing creator moves nothing. */
+let wide = 0;
+function level() {
+  if (trip.offsetWidth === wide) return;
+  wide = trip.offsetWidth;
+  const box = el('<div class="trip" style="--tall: 0px; visibility: hidden"><div class="queue"></div></div>');
+  $('main').append(box);
+  const tall = Object.keys(NICHES).map((id) => {
+    const card = createItem(drafted(id, 'merge')[0], idle);
+    box.firstChild.replaceChildren(card.node);
+    card.setOpen(true, { still: true });
+    return card.body.offsetHeight;
+  });
+  box.remove();
+  document.documentElement.style.setProperty('--tall', Math.max(...tall) + 'px');
 }
 
 let frame = 0;
 const paint = () => { flow.draw(); build.draw(); if (!still) travel(); };
 const draw = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; paint(); }); };
-const size = () => { fitSlots(); flow.size(); build.size(); if (!still) route(); draw(); };
+const size = () => { level(); fitSlots(); flow.size(); build.size(); if (!still) route(); draw(); };
 addEventListener('scroll', draw, { passive: true });
 addEventListener('resize', size);
 queue.onChange = fitSlots;
 size();
-document.fonts.ready.then(size);
-new ResizeObserver(size).observe($('main'));
+document.fonts.addEventListener('loadingdone', () => { wide = 0; size(); });
+// One frame later: size() changes the height that is being watched.
+let late = 0;
+new ResizeObserver(() => { cancelAnimationFrame(late); late = requestAnimationFrame(() => { size(); paint(); }); }).observe($('main'));
+
+/* What do you make? One answer changes the headline, the card, the queue, the controls, the information box and the dashboard. */
+let asked = 0;
+let fade = null;
+function show(id) {
+  niche = id;
+  kept = null;
+  $('toast').hidden = true;
+  engine.use(niche, seed(niche, 'charge'), { live: true });
+  fills.forEach((f) => f());
+  if (!still) tell(stage);
+  lit(null);
+  queue.settle();
+  size();
+  paint();
+}
+async function change(id, patience) {
+  const mine = ++asked;
+  const { question, reply } = NICHES[id];
+  await Promise.race([document.fonts.load('400 18px Anek', question + reply).catch(() => {}), wait(patience)]);
+  if (mine !== asked) return;
+  if (still || !document.startViewTransition) return show(id);
+  fade = document.startViewTransition(() => show(id));
+  fade.ready.catch(() => {}); // it was skipped, which is fine
+}
+$('makes').addEventListener('change', (e) => {
+  const id = e.target.value;
+  const url = new URL(location);
+  url.searchParams.set('for', id);
+  history.replaceState(history.state, '', url);
+  change(id, 600);
+  say(`Showing ${NICHES[id].tab}. They ask in ${NICHES[id].language}.`);
+});
+
+/* Left alone, the page shows each creator once and comes back to the first. Any input ends that for good. */
+(async function play() {
+  if (still || new URLSearchParams(location.search).has('for')) return;
+  let on = true;
+  const stop = () => {
+    if (!on) return;
+    on = false;
+    asked++;
+    if (fade) fade.skipTransition();
+  };
+  ['pointerdown', 'touchstart', 'wheel', 'scroll', 'keydown'].forEach((e) => addEventListener(e, stop, { passive: true, capture: true }));
+  for (const id of [...Object.keys(NICHES).slice(1), niche]) {
+    do await wait(3600); while (document.hidden);
+    if (!on || moved()) return;
+    await change(id, 20000);
+  }
+  on = false;
+})();

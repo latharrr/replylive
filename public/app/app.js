@@ -20,11 +20,13 @@ const small = matchMedia('(max-width: 820px)');
 // ---------------------------------------------------------------- which engine
 async function boot() {
   if (document.documentElement.dataset.live || location.pathname.startsWith('/dashboard')) return (await import('./live.js')).connect();
-  const s = await import('./sample.js');
+  const [s, { nicheIn }] = await Promise.all([import('./sample.js'), import('./niches.js')]);
+  const id = nicheIn(location.search);
+  document.querySelector('a.logo').href = '/?for=' + id;
   const n = Math.min(5000, Number(query.get('n')) || 0);
   const now = Date.now();
   const first = query.has('first');
-  const engine = new s.SampleEngine(first ? [] : (n ? s.manyItems(n) : s.sampleItems(now)).concat(s.sampleHistory(now)), { live: !first && !n && !query.has('calm'), arrivals: !first && !query.has('calm'), first });
+  const engine = new s.SampleEngine(id, first ? [] : (n ? s.manyItems(id, n) : s.sampleItems(id, now)).concat(s.sampleHistory(id, now)), { live: !first && !n && !query.has('calm'), arrivals: !first && !query.has('calm'), first });
   if (query.has('empty')) engine.items.clear();
   return engine;
 }
@@ -342,6 +344,7 @@ function keys(e, search) {
 
   queue = new Queue({ root: $('queue'), scroller: $('mid'), engine, onChange: () => { if (queue) { paintHead(); paintSent(); if (controls) controls.recount(); } }, onToast: toast, say });
   window.replyliveQueue = queue;
+  if (engine.sample) { queue.trail = [...engine.items.values()].filter((i) => i.status === 'sending').map((i) => i.id); queue.layout(); } // one reply is already on its way out
   controls = mountControls($('controls'), engine, { onToast: toast, needing: () => needing().length });
   document.querySelector('.controls-rest').append(document.querySelector('.panel-accounts'));
   info = mountInfo($('view-info'), engine, { icon: ICON.info, toast });
