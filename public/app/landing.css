@@ -25,6 +25,13 @@ main p { text-wrap: pretty; }
 .hero-side p { max-width: 40ch; }
 .hero-do { display: flex; flex-wrap: wrap; gap: 10px; }
 .lane { grid-area: 2 / 2 / 4 / 3; min-height: calc(var(--tall) + 150px); }
+/* The card stays in view inside its lane. The lane ends where the rows begin, so the card can never be over one. */
+.trip { position: sticky; top: min(30vh, 300px); z-index: 1; }
+.lane, .thread, .build-stage { overflow-anchor: none; } /* they move by design; Safari would scroll the page after them */
+.folded .aside { display: none; }
+.flying .item { background: var(--surface); border-radius: var(--r-item); box-shadow: 0 1px 2px rgb(23 25 28 / 0.06), 0 12px 32px -12px rgb(23 25 28 / 0.18); }
+.flying .item::after { opacity: 0; }
+.flying .avatar .mark { background: var(--surface); }
 .aside { min-height: 38px; margin-top: 14px; padding-inline: 24px; font-size: var(--t13); color: var(--ink-soft); text-wrap: balance; }
 .makes { min-width: 0; margin: 0; padding: 0; border: 0; }
 .makes legend { padding: 0; font-weight: 600; }
@@ -47,6 +54,10 @@ main p { text-wrap: pretty; }
 .marks .mark { width: 28px; height: 28px; margin-block: 20px; }
 .rows { grid-area: 4 / 2; --pad: 24px; }
 .rows .item:last-child::after { display: none; }
+@media (min-width: 901px) {
+  :root:not(.still) #rows .item:first-child { display: none; } /* the card itself takes this place */
+  .lane { clip-path: inset(-100vh -100vw 0); } /* even in a frame drawn before the script has caught up */
+}
 
 /* 3. One answer, once in each language. Large type and nothing else. */
 .speak { display: grid; grid-template-columns: minmax(0, 1fr) 20em; gap: 28px 56px; align-items: end; padding-block: 0 72px; }
@@ -56,7 +67,7 @@ main p { text-wrap: pretty; }
 .speak dl { grid-column: 1 / -1; margin: 0; }
 .speak dl > div { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: baseline; padding-block: 11px; border-top: 1px solid var(--line); }
 .speak dt { font-size: var(--t18); color: var(--ink-soft); }
-.speak dd { margin: 0; font-size: clamp(28px, 2.6vw, 36px); line-height: 1.3; letter-spacing: -0.012em; }
+.speak dd { margin: 0; font-size: clamp(28px, 2.6vw, 36px); line-height: 1.3; letter-spacing: -0.012em; text-wrap: balance; }
 .speak dd:lang(hi), .speak dd:lang(ta) { letter-spacing: 0; }
 
 /* 4. The one dark room. The controls are a single slab in it. */
@@ -96,7 +107,7 @@ main p { text-wrap: pretty; }
 .thread path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 1 2; }
 
 /* 7. The only pinned section. */
-.build { height: 145vh; padding: 0; background: #E9EBE7; }
+.build { height: 130vh; padding: 0; background: #E9EBE7; }
 .build-stage { position: sticky; top: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 28px; height: 100vh; height: min(100svh, 820px); padding: 48px 0 40px; }
 .build-words { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 32px; width: min(100% - 64px, 1120px); margin-inline: auto; }
 .build-words h2 { font-size: clamp(28px, 2.9vw, 40px); }
@@ -106,7 +117,7 @@ main p { text-wrap: pretty; }
 .base { inset: 0; border-radius: var(--r-ctl); box-shadow: 0 0 0 1px var(--line), 0 40px 80px -40px rgb(23 25 28 / 0.35); }
 .l-side { left: 0; width: 208px; border-radius: var(--r-ctl) 0 0 var(--r-ctl); }
 .l-queue { left: 209px; right: 320px; padding: 26px 22px; }
-.l-queue h3 { padding-inline: 24px; font-size: var(--t24); line-height: 1.25; margin-bottom: 18px; }
+.l-queue h3 { padding-inline: 24px; font-size: var(--t24); line-height: 1.25; margin-bottom: 18px; text-wrap: balance; }
 .l-controls { right: 0; width: 320px; border-radius: 0 var(--r-ctl) var(--r-ctl) 0; }
 
 /* 8. */
@@ -129,6 +140,7 @@ details p { max-width: 62ch; padding-bottom: 22px; font-size: 16px; line-height:
 
 /* The board is always the wide dashboard, so undo what app.css does to it on smaller screens. */
 .top .logo span, .board .logo span, .board .side-accounts h2 { display: inline; }
+.board .suggest { display: none; } /* it would be cut by the board's edge */
 .board .side { align-items: stretch; padding: 20px 12px; }
 .board .logo { padding: 0 10px; }
 .board .side-accounts h2 { display: block; }
@@ -144,7 +156,7 @@ details p { max-width: 62ch; padding-bottom: 22px; font-size: 16px; line-height:
   .top, main > *, .foot { padding-inline: 16px; }
   .top { padding-block: 12px; }
   .story, .speak, .charge, .knows, .asked, .close { display: block; }
-  .story { padding-block: 10px 48px; }
+  .story { padding-block: 10px 40px; }
   .hero, .merge { display: block; }
   .hero-side p, .merge p, .speak > p, .knows-side > p, .build-words p { font-size: 16px; }
   /* The indent that lines the two words up reads as a mistake on a narrow screen, so both sentences start at the left. */
@@ -152,24 +164,25 @@ details p { max-width: 62ch; padding-bottom: 22px; font-size: 16px; line-height:
   .hero h1 > :nth-child(2)::after { content: '\A'; white-space: pre; }
   .hero-side { gap: 18px; margin-bottom: 14px; }
   .lane { width: var(--card); min-height: calc(var(--tall) + 60px); margin-inline: auto; margin-left: calc((100% - var(--card)) / 2); }
+  .trip { position: static; }
   .aside { padding-inline: 14px; }
   .makes { width: 100%; margin: 4px 0 0; } .makes label { font-size: var(--t15); }
   .merge { padding-top: 36px; }
   .merge-words p { max-width: none; margin-top: 10px; }
-  .marks { display: flex; justify-self: auto; gap: 20px; margin: 18px 0 6px; } .marks .mark { margin: 0; }
-  .speak { padding-bottom: 48px; }
+  .marks { display: flex; justify-self: auto; gap: 20px; margin: 18px 0 14px; } .marks .mark { margin: 0; }
+  .speak { padding-bottom: 40px; }
   .speak > p { margin: 10px 0 14px; }
   .speak dl > div { display: block; padding-block: 9px 11px; }
   .speak dt { font-size: var(--t13); }
   .speak dd { font-size: 21px; }
   .rows { --pad: 0px; margin-inline: 0; } .rows .item { --pad: 0px; }
-  .charge { padding-block: 48px; }
+  .charge { padding-block: 40px; }
   .charge-lane { margin-block: 14px 18px; }
   #card3 { display: none; }
   #row3 { --ink-soft: #A9AFB6; --accent: #A9B4FF; display: block; margin-bottom: 10px; }
   #row3 .item { color: #fff; }
   .fate { align-items: flex-start; min-height: 5.2em; margin-bottom: 0; font-size: 20px; }
-  .only { padding-block: 48px; }
+  .only { padding-block: 40px; }
   .knows { padding-bottom: 0; }
   .knows-side { padding-bottom: 28px; }
   .knows .paper { padding: 14px 0; }
@@ -185,13 +198,15 @@ details p { max-width: 62ch; padding-bottom: 22px; font-size: 16px; line-height:
   .l-controls { top: auto; left: 0; width: auto; height: 140px; border-radius: 0 0 var(--r-ctl) var(--r-ctl); }
   .l-controls .controls-top { padding: 14px 16px; }
   .l-controls .says-main { font-size: var(--t18); }
-  .asked { padding-block: 48px; } .asked h2 { margin-bottom: 10px; }
+  .asked { padding-block: 40px; } .asked h2 { margin-bottom: 10px; }
   summary { min-height: 60px; font-size: 17px; }
-  .close { padding-block: 48px; } .close h2 { max-width: none; } .close .item { border-radius: var(--r-ctl); } #card6 { margin-top: 28px; }
+  .close { padding-block: 40px; } .close h2 { max-width: none; } .close .item { border-radius: var(--r-ctl); } #card6 { margin-top: 28px; }
 }
 @media (max-width: 480px) { .makes > div { justify-content: space-between; gap: 0 12px; } }
 @media (max-width: 389px) { :root { --tall: 439px; } .hero-do { gap: 8px; } .hero-do .btn { padding-inline: 9px; } }
 
 /* Reduced motion: every part of the story is on the page at once and nothing travels. */
+.still .trip { position: static; }
+.still .lane { min-height: calc(var(--tall) + 60px); }
 .still .build { height: auto; }
 .still .build-stage { position: static; }

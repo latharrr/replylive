@@ -15,6 +15,13 @@ const clamp = (v) => Math.min(1, Math.max(0, v));
 const smooth = (v) => { const t = clamp(v); return t * t * (3 - 2 * t); };
 const part = (p, a, b) => smooth((p - a) / (b - a));
 const mix = (a, b, t) => a + (b - a) * t;
+/* A line with one step in it and round corners: along to x, up or down it, then along again. */
+const step = (x1, y1, x, y2, x2) => {
+  const r = Math.min(12, Math.abs(y2 - y1) / 2);
+  const out = Math.sign(x - x1) * r;
+  const down = Math.sign(y2 - y1) * r;
+  return `M${x1} ${y1}H${x - out}q${out} 0 ${out} ${down}V${y2 - down}q0 ${down} ${r} ${down}H${x2}`;
+};
 
 let toastTimer;
 function toast(text, undo) {
@@ -95,6 +102,56 @@ filled(() => {
   $('rows').replaceChildren(...[...spare.items.values()].sort(R.byUrgency(now)).map((i) => createItem(i, idle).node));
 });
 
+/* The card you just tried is the first row of that list. On a wide screen it stays in view while the list comes up,
+   folds to one line, and lands on top. A line runs to it from its own channel and no other. */
+const travel = (function () {
+  const trip = $('trip');
+  const wire = $('wire').firstElementChild;
+  const { engine, queue, one, back } = hero;
+  let folded = false;
+  let tall = 0;
+  function draw() {
+    const o = $('story').getBoundingClientRect();
+    if (o.bottom < 0 && folded) return;
+    const moves = wide.matches && !still;
+    const end = $('rows').getBoundingClientRect().top;
+    const room = () => end - trip.getBoundingClientRect().top;
+    if (queue.openId) tall = queue.heights.get(ID);
+    const fold = moves && room() < tall + (folded ? 100 : 60);
+    if (fold !== folded || (fold && queue.openId)) {
+      if (fold && one().status === 'skipped') { back(); $('toast').hidden = true; }
+      folded = fold;
+      queue.openFirst = !fold;
+      queue.openId = !fold && R.inQueue(one()) ? ID : null;
+      queue.layout();
+    }
+    if (folded && queue.root.firstElementChild.offsetHeight > room()) queue.settle(); // scrolled faster than it folds
+    trip.inert = folded && one().status !== 'sending'; // Undo has to work for as long as it is offered
+    trip.classList.toggle('folded', folded);
+    trip.classList.toggle('flying', folded && room() > queue.root.offsetHeight + 40); // its shadow is gone by the time it lands
+
+    const k = still ? 1 : part(innerHeight - end, 0.3 * innerHeight, 0.58 * innerHeight);
+    const list = moves ? queue.root : $('rows');
+    const face = list.querySelector('.avatar');
+    if (!k || !face) return wire.setAttribute('d', '');
+    const icon = $('marks').children[R.CHANNELS.indexOf(one().channel)].getBoundingClientRect();
+    const at = list.getBoundingClientRect();
+    const half = face.offsetHeight / 2;
+    const [ix, iy] = [icon.left - o.left, icon.top - o.top];
+    const [fx, fy] = [at.left - o.left + face.offsetLeft, at.top - o.top + face.offsetTop];
+    if (wide.matches) wire.setAttribute('d', step(ix + icon.width + 10, iy + icon.height / 2, ix + icon.width + 28, fy + half, fx - 8));
+    else {
+      const [x1, y1, x2, y2] = [ix + icon.width / 2, iy + icon.height + 5, fx + half, fy - 5];
+      const r = Math.min((y2 - y1) / 2, Math.abs(x2 - x1) / 2);
+      const s = Math.sign(x2 - x1) * r;
+      wire.setAttribute('d', `M${x1} ${y1}V${(y1 + y2) / 2 - r}q0 ${r} ${s} ${r}H${x2 - s}q${s} 0 ${s} ${r}V${y2}`);
+    }
+    wire.style.strokeDashoffset = 1 - k;
+  }
+  engine.on(draw);
+  return draw;
+})();
+
 /* One question, answered in every language ReplyLive writes. */
 filled(() => {
   const [item] = seed();
@@ -146,12 +203,8 @@ mountControls($('panel3'), charge.engine, { onToast: toast });
     const a = [...words.at(-1).getClientRects()].at(-1);
     const b = line[0].getClientRects()[0];
     // Along the foot of the words, across the gap beside the page (or down the margin of a phone), then along the foot of the line.
-    const out = wide.matches ? 1 : -1;
     const x = wide.matches ? $('paper4').getBoundingClientRect().left - o.left - 28 : 7;
-    const [y1, y2] = [a.bottom - o.top, b.bottom - o.top];
-    const r = Math.min(12, Math.abs(y2 - y1) / 2);
-    const down = Math.sign(y2 - y1) * r;
-    thread.setAttribute('d', `M${(out > 0 ? a.left : a.right) - o.left} ${y1}H${x - out * r}q${out * r} 0 ${out * r} ${down}V${y2 - down}q0 ${down} ${r} ${down}H${b.right - o.left}`);
+    thread.setAttribute('d', step((wide.matches ? a.left : a.right) - o.left, a.bottom - o.top, x, b.bottom - o.top, b.right - o.left));
     if (draws && !still) thread.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 600, easing: EASE });
   }
 
@@ -246,10 +299,11 @@ filled(() => {
 wide.addEventListener('change', rest);
 
 let frame = 0;
-addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; build.draw(); }); }, { passive: true });
-addEventListener('resize', build.size);
-document.fonts.addEventListener('loadingdone', build.size);
-build.size();
+const fit = () => { build.size(); travel(); };
+addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; build.draw(); travel(); }); }, { passive: true });
+addEventListener('resize', fit);
+document.fonts.addEventListener('loadingdone', fit);
+fit();
 
 /* What do you make? One answer changes the headline, the card, the queue, the controls, the information box and the dashboard. */
 let asked = 0;
@@ -258,7 +312,7 @@ function show(id) {
   niche = id;
   $('toast').hidden = true;
   fills.forEach((f) => f());
-  build.size();
+  fit();
 }
 async function change(id, patience) {
   const mine = ++asked;
