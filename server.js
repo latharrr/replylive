@@ -356,6 +356,30 @@ function igPlace(m) {
   const kind = { REELS: 'Reel', STORY: 'Story' }[m && m.media_product_type] || 'Post';
   return caption ? kind + ': ' + (caption.length > 70 ? caption.slice(0, 69).trim() + '\u2026' : caption) : undefined;
 }
+// Instagram webhooks identify a DM sender only by an Instagram-scoped id, so the name
+// has to be looked up once and remembered. Comments usually carry the username already.
+const igNames = new Map();
+async function igName(conn, igsid) {
+  const id = String(igsid || '');
+  if (!id || !conn) return null;
+  if (igNames.has(id)) return igNames.get(id);
+  try {
+    const res = await fetch(
+      meta.graphBase() + '/' + encodeURIComponent(id) + '?fields=name,username&access_token=' + encodeURIComponent(connToken(conn))
+    );
+    if (!res.ok) return null;
+    const body = await res.json();
+    const name = body && (body.username || body.name);
+    if (!name) return null;
+    if (igNames.size > 2000) igNames.clear();
+    igNames.set(id, String(name));
+    return String(name);
+  } catch (e) {
+    console.warn('instagram name lookup failed:', e.message);
+    return null;
+  }
+}
+
 const igMedia = (conn, id) =>
   place(id, async () => {
     const res = await fetch(meta.graphBase() + '/' + id + '?fields=caption,media_product_type&access_token=' + encodeURIComponent(connToken(conn)));
@@ -577,7 +601,7 @@ async function handleWebhookPayload(payload) {
           sourceId,
           commentId: String(value.id),
           igsid: fromId,
-          username: (value.from && value.from.username) || 'Someone',
+          username: (value.from && value.from.username) || (await igName(conn, fromId)) || 'Someone',
           text: (value.text || '').slice(0, 2000),
           mediaId,
           where: field === 'live_comments' ? 'Instagram Live' : where,
@@ -604,7 +628,7 @@ async function handleWebhookPayload(payload) {
         type: 'dm',
         sourceId,
         igsid: senderId,
-        username: 'Instagram user ' + senderId.slice(-6),
+        username: (await igName(conn, senderId)) || 'Instagram user ' + senderId.slice(-6),
         storyReply: story,
         text: (m.text || fallbackText).slice(0, 2000),
         messageId: m.mid || null,
@@ -1319,7 +1343,7 @@ async function pollOnce() {
               type: 'dm',
               sourceId,
               igsid: fromId,
-              username: (msg.from && msg.from.username) || 'Instagram user ' + fromId.slice(-6),
+              username: (msg.from && msg.from.username) || (await igName(conn, fromId)) || 'Instagram user ' + fromId.slice(-6),
               storyReply: story,
               text: String(msgText).slice(0, 2000),
               messageId: msg.id,
