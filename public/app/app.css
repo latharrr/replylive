@@ -32,6 +32,7 @@ body { overflow: hidden; }
 .panel .controls-rest { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 #queue, .list { margin-inline: calc(-1 * var(--out)); --pad: var(--out); }
 .view { padding: 34px 0 160px; }
+.view:has(#headline:empty) { visibility: hidden; } /* an empty frame, which the live bar would push down */
 .head { display: flex; align-items: flex-start; gap: 16px; justify-content: space-between; min-height: 48px; }
 .head h1 { font-size: var(--t24); line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; padding-top: 5px; }
 .tools { display: flex; gap: 6px; flex: none; }

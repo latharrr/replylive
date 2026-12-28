@@ -1,6 +1,7 @@
 // Every state of the activity item on one page, built from the same component the queue uses.
 import { createItem } from './item.js';
 import { SampleEngine, sampleItems, sampleHistory, LEAD } from './sample.js';
+import { keepUp } from './letters.js';
 
 const now = Date.now();
 const engine = new SampleEngine('teaching', sampleItems('teaching', now));
@@ -49,3 +50,4 @@ async function play() {
 }
 document.getElementById('play').addEventListener('click', play);
 play();
+keepUp();

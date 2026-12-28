@@ -7,6 +7,7 @@ import { SampleEngine, sampleItems, sampleInfo, sampleDraft, LEAD as ID } from '
 import { NICHES, nicheIn } from './niches.js';
 import { LANGS, TAG } from './languages.js';
 import { fate } from './fate.js';
+import { letters, inView } from './letters.js';
 
 const R = window.Rules;
 const $ = (id) => document.getElementById(id);
@@ -301,6 +302,9 @@ addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(() 
 addEventListener('resize', fit);
 document.fonts.addEventListener('loadingdone', fit);
 fit();
+letters(inView());
+// The languages further down are fetched on the visitor's first move, before they come into view.
+['pointermove', 'pointerdown', 'touchstart', 'wheel', 'scroll', 'keydown'].forEach((e) => addEventListener(e, () => letters(document.body.textContent), { once: true, passive: true, capture: true }));
 
 /* What do you make? One answer changes the headline, the card, the queue, the controls, the information box and the dashboard. */
 let asked = 0;
@@ -314,7 +318,7 @@ function show(id) {
 async function change(id, patience) {
   const mine = ++asked;
   const { question, reply } = NICHES[id];
-  await Promise.race([document.fonts.load('400 18px Anek', question + reply).catch(() => {}), wait(patience)]);
+  await Promise.race([letters(question + reply), wait(patience)]);
   if (mine !== asked) return;
   if (still || !document.startViewTransition) return show(id);
   fade = document.startViewTransition(() => show(id));

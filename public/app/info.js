@@ -1,6 +1,7 @@
 // The information box: a page you write on, with a place to try a question beside it.
 import { el, esc, createItem, calm, matches } from './item.js';
 import { holdButton } from './controls.js';
+import { TAG } from './languages.js';
 
 const R = window.Rules;
 const MAX = 20000;
@@ -27,7 +28,7 @@ export function lightLine(root, src) {
 export const span = (node, from, to) => { const r = new Range(); r.setStart(node, from); r.setEnd(node, to); return r; };
 
 export function mountPaper(root, sections, onEdit) {
-  root.innerHTML = sections.map((s, i) => `<section><h2 id="sec-${root.id}-${i}">${esc(s.title)}</h2><div class="write" role="textbox" aria-multiline="true" aria-labelledby="sec-${root.id}-${i}" contenteditable="plaintext-only" dir="auto" data-title="${esc(s.title)}" data-empty="${esc(HINT[s.title] || 'Anything a viewer might ask about')}">${esc(s.text)}</div></section>`).join('');
+  root.innerHTML = sections.map((s, i) => `<section><h2 id="sec-${root.id}-${i}">${esc(s.title)}</h2><div class="write" role="textbox" aria-multiline="true" aria-labelledby="sec-${root.id}-${i}" contenteditable="plaintext-only" dir="auto" lang="${TAG[R.detectLang(s.text)]}" data-title="${esc(s.title)}" data-empty="${esc(HINT[s.title] || 'Anything a viewer might ask about')}">${esc(s.text)}</div></section>`).join('');
   root.querySelectorAll('.write').forEach((w) => {
     if (w.contentEditable !== 'plaintext-only') w.contentEditable = 'true';
     w.addEventListener('input', () => { if (w.textContent === '\n') w.textContent = ''; onEdit(); });

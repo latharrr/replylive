@@ -3,6 +3,7 @@ import { Queue } from './queue.js';
 import { mountControls, holdButton } from './controls.js';
 import { mountInfo } from './info.js';
 import { mountFirstRun, ACCESS } from './first.js';
+import { keepUp } from './letters.js';
 
 const R = window.Rules;
 const $ = (id) => document.getElementById(id);
@@ -391,4 +392,5 @@ function keys(e, search) {
   }
   const start = location.hash.slice(1);
   if (VIEWS[start] && start !== 'queue') go(start); else document.querySelectorAll('[data-view=queue]').forEach((b) => b.setAttribute('aria-current', 'page'));
+  keepUp();
 })();

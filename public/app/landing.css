@@ -16,6 +16,10 @@ main p { text-wrap: pretty; }
 .lead .item.open:not([data-status=sent]) .work { display: flex; flex-direction: column; }
 .lead .item.open:not([data-status=sent]) .actions { margin-top: auto; padding-top: 16px; }
 
+/* The place the card and the list will take, before the script has drawn them. */
+#one:empty { min-height: var(--tall); }
+#rows:empty { min-height: 340px; }
+
 /* 1. Two sentences that end on the same word, one exactly over the other. The card and the list share the right hand lane. */
 .story { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--card); grid-template-rows: auto auto 1fr auto; column-gap: 56px; padding-block: clamp(8px, 3vh, 36px) 88px; }
 .hero, .merge { display: contents; }
@@ -43,10 +47,6 @@ main p { text-wrap: pretty; }
 .makes :checked + span { border-color: currentColor; color: var(--ink); }
 .makes :focus-visible + span { outline: 2px solid var(--ink); outline-offset: 4px; }
 
-/* Another creator fades in over the last one. Both are drawn at once, so nothing is ever blank. */
-::view-transition { pointer-events: none; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; }
-
 /* 2. The list, on hairlines. */
 .merge-words { grid-area: 3 / 1 / 5 / 2; align-self: end; }
 .merge-words p { max-width: 34ch; margin-top: 20px; }
@@ -56,6 +56,7 @@ main p { text-wrap: pretty; }
 .rows .item:last-child::after { display: none; }
 @media (min-width: 901px) {
   :root:not(.still) #rows .item:first-child { display: none; } /* the card itself takes this place */
+  :root:not(.still) #rows:empty { min-height: 272px; }
   .lane { clip-path: inset(-100vh -100vw 0); } /* even in a frame drawn before the script has caught up */
 }
 

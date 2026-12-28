@@ -1,6 +1,6 @@
 // The living reply: one activity item, one element, from arrival to sent.
 // Nothing here is rebuilt when the state changes. Parts are shown, hidden and moved.
-import { LANGS } from './languages.js';
+import { LANGS, TAG } from './languages.js';
 
 const R = window.Rules;
 
@@ -31,6 +31,7 @@ const relabel = (box, label, text) => {
   if (from && to && from !== to && !calm()) box.animate([{ width: from + 'px' }, { width: to + 'px' }], { duration: 220, easing: EASE });
 };
 const show = (node, on) => { if (node.hidden === !!on) node.hidden = !on; };
+const tongue = (text) => TAG[R.detectLang(text)]; // screen readers choose the voice by it
 
 // Moves elements from where they were to where they are, and can be interrupted half way.
 // `from` starts one node somewhere else, `right` names the nodes that hold on to their right edge.
@@ -110,7 +111,7 @@ let uid = 0;
 
 export function createItem(item, ctx) {
   const n = ++uid;
-  const node = el(`<article class="item" role="listitem" tabindex="-1" data-id="${esc(item.id)}" data-kind="${item.kind}">
+  const node = el(`<div class="item" role="listitem" tabindex="-1" data-id="${esc(item.id)}" data-kind="${item.kind}">
     <div class="body">
       <span class="avatar"><span class="${tint(item.name)}">${esc(initial(item.name))}</span>${mark(item.channel)}</span>
       <span class="who"><b class="name" dir="auto"></b><span class="where"></span></span>
@@ -122,7 +123,7 @@ export function createItem(item, ctx) {
       <label class="pick" hidden><input type="checkbox"><span class="sr">Select</span></label>
       <div class="work"></div>
     </div>
-  </article>`);
+  </div>`);
   const $ = (s) => node.querySelector(s);
   const body = $('.body');
   const parts = { name: $('.name'), where: $('.where'), pill: $('.pill'), pillText: $('.pill-t'), msg: $('.msg'), when: $('.when'), hit: $('.hit'), undo: $('.undo'), avatar: $('.avatar'), who: $('.who'), state: $('.state'), pick: $('.pick') };
@@ -235,7 +236,7 @@ export function createItem(item, ctx) {
       if (on) {
         w.peopleList.innerHTML = '';
         it.people.forEach((p, i) => {
-          const row = el(`<div class="person"><span class="face-slot"></span><b dir="auto">${esc(p.name)}</b><span dir="auto">${esc(p.text)}</span></div>`);
+          const row = el(`<div class="person"><span class="face-slot"></span><b dir="auto">${esc(p.name)}</b><span dir="auto" lang="${tongue(p.text)}">${esc(p.text)}</span></div>`);
           row.firstChild.append(faces[i] || el(`<span class="face ${tint(p.name)}">${esc(initial(p.name))}</span>`));
           w.peopleList.append(row);
         });
@@ -275,6 +276,7 @@ export function createItem(item, ctx) {
     if (runs && LIT) ranges = runs.map(([a, b]) => { const r = new Range(); r.setStart(text, a); r.setEnd(text, b); LIT.add(r); return r; });
     if (src) {
       let at = 0;
+      w.line.lang = tongue(src.line);
       const bits = (runs || []).map((r) => r.slice(2)).sort((a, b) => a[0] - b[0]).flatMap(([c, d]) => {
         const m = document.createElement('mark');
         m.textContent = src.line.slice(c, d);
@@ -362,6 +364,7 @@ export function createItem(item, ctx) {
     show(w.reply, s !== 'new' && s !== 'fact' && !(s === 'skipped' && !it.draft) && !(s === 'failed' && it.errorAt === 'draft'));
     show(w.lang, (s === 'ready' || s === 'drafting' || s === 'sending') && !it.own && !it.example);
     const lang = it.lang || 'English';
+    w.draft.lang = TAG[lang];
     w.select.value = lang;
     set(w.langT, lang + (it.langPicked ? '' : ', detected'));
     writeDraft();
@@ -391,7 +394,9 @@ export function createItem(item, ctx) {
     set(parts.name, it.name);
     set(parts.where, typeAndPlace(it));
     const one = s === 'sent' || (s === 'sending' && !open);
-    set(parts.msg, one && !open ? it.sentText || '' : it.text);
+    const text = one && !open ? it.sentText || '' : it.text;
+    set(parts.msg, text);
+    parts.msg.lang = tongue(text);
     const label = it.example && s === 'sent' ? 'Approved' : R.LABEL[s];
     relabel(parts.pill, parts.pillText, label);
     node.classList.toggle('own', !!it.own);
