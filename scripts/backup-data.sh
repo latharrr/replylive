@@ -13,7 +13,7 @@ mkdir -p "$dir"
 file="$dir/replylive-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
 finish() {
   code=$?
-  rm -f "$file.part" "$file.age"
+  rm -f "$file.part" "$file.age" "$file.list"
   [ "$code" -eq 0 ] || echo "the nightly backup failed; see replylive-backup.log on the server" >&2
 }
 trap finish EXIT
@@ -22,10 +22,13 @@ extra=()
 if [ -f "$(dirname "$src")/.env" ]; then extra=(".env"); fi
 tar -czf "$file.part" -C "$(dirname "$src")" "$(basename "$src")" ${extra[@]+"${extra[@]}"}
 # Refuse to keep an archive that cannot be read back, that has no store in it, or that left the settings out.
-tar -tzf "$file.part" | grep -qx "$(basename "$src")/replylive.json" || { echo "archive has no replylive.json, not kept" >&2; exit 1; }
+# The listing goes to a file first: reading it through a pipe lets grep -q close the pipe early, and that looks like a bad archive.
+tar -tzf "$file.part" > "$file.list"
+grep -qx "$(basename "$src")/replylive.json" "$file.list" || { echo "archive has no replylive.json, not kept" >&2; exit 1; }
 if [ ${#extra[@]} -gt 0 ]; then
-  tar -tzf "$file.part" | grep -qx '.env' || { echo "archive has no .env, not kept" >&2; exit 1; }
+  grep -qx '.env' "$file.list" || { echo "archive has no .env, not kept" >&2; exit 1; }
 fi
+rm -f "$file.list"
 tar -xzOf "$file.part" "$(basename "$src")/replylive.json" | node -e '
 let s = "";
 process.stdin.on("data", (d) => { s += d; }).on("end", () => {
