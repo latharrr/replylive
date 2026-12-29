@@ -62,7 +62,7 @@ Every value comes from the environment; see `.env.example`. `.env` and the `data
 
 ## Nightly backup
 
-`scripts/backup-data.sh` packs `data/` into one archive, reads the store back to prove the archive is whole, encrypts it with an age public key and copies it to Google Drive. The archive holds the store and the connections, not `.env`.
+`scripts/backup-data.sh` packs `data/` and `.env` into one archive, reads the store back to prove the archive is whole, encrypts it with an age public key and copies it to Google Drive. A restore therefore comes back complete: the store, the connections and their tokens, and the settings.
 
 The cron line on the server:
 
@@ -76,4 +76,5 @@ Restore, with the private key:
     tar -xzf replylive.tar.gz -C /tmp
     pm2 stop replylive
     cp /tmp/data/replylive.json /opt/replylive/data/replylive.json
+    cp /tmp/.env /opt/replylive/.env && chmod 600 /opt/replylive/.env
     pm2 start replylive
