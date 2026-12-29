@@ -6,7 +6,7 @@ This is the app running at app.143.lat, built to demonstrate the Instagram API w
 
 ## What it does
 
-- Email sign-in, one dashboard per account.
+- Email sign-in with one preview access code (`SIGNIN_CODE`, checked on the server), one dashboard per account.
 - **Instagram**: connect through Meta's unified login with `instagram_basic`, `instagram_manage_comments` and `instagram_manage_messages`. Comments, live comments and DMs arrive by webhook, with `X-Hub-Signature-256` verified before any payload is read. Public reply, private reply, and DM replies inside Instagram's 24 hour window.
 - **WhatsApp**: connect a WhatsApp Business number with Meta Embedded Signup (JavaScript SDK, `config_id`, code exchanged on the server). Inbound messages arrive by webhook, and replies go out through the Cloud API. The 24 hour reply window is computed per contact and shown on the item, so a closed window is refused before it reaches Meta.
 - **YouTube**: connect a channel with Google OAuth (`youtube.force-ssl`), read comments on the channel's videos and messages in an active live chat, and reply through `comments.insert` or `liveChatMessages.insert`.
@@ -31,7 +31,7 @@ The demo at `/demo` runs on made up messages from `public/app/sample.js`, all in
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/signin` | Sign-in page |
-| POST | `/signin`, `/signout` | Start or end a session |
+| POST | `/signin`, `/signout` | Start a session with an email and the access code, or end it |
 | GET | `/dashboard` | Creator dashboard |
 | GET | `/api/state` | Current account state as JSON |
 | GET | `/api/stream` | Server-sent events, one item per activity change |
@@ -57,3 +57,23 @@ YouTube's default daily quota is 10,000 units per project. A comment thread read
 ## Configuration
 
 Every value comes from the environment; see `.env.example`. `.env` and the `data` directory are ignored by git. No credentials, tokens or account data belong in this repository.
+
+`SIGNIN_CODE` is the single code that opens any account on this copy. With it unset the sign-in form asks for the email alone, which is only safe on a machine nobody else can reach.
+
+## Nightly backup
+
+`scripts/backup-data.sh` packs `data/` into one archive, reads the store back to prove the archive is whole, encrypts it with an age public key and copies it to Google Drive. The archive holds the store and the connections, not `.env`.
+
+The cron line on the server:
+
+    30 22 * * * /opt/replylive/scripts/backup-data.sh >> /home/ubuntu/replylive-backup.log 2>&1
+
+It reads its settings from `~/.replylive-backup.env`: `REPLYLIVE_DATA_DIR`, `REPLYLIVE_BACKUP_FOLDER`, `REPLYLIVE_AGE_RECIPIENT` and the `RCLONE_CONFIG_OFFSITE_*` values for the Drive remote. The private age key is not on the server, so the server cannot open its own off-site copies. Seven copies are kept, both on the server and in Drive.
+
+Restore, with the private key:
+
+    age --decrypt -i key.txt replylive-20261229T220000Z.tar.gz.age > replylive.tar.gz
+    tar -xzf replylive.tar.gz -C /tmp
+    pm2 stop replylive
+    cp /tmp/data/replylive.json /opt/replylive/data/replylive.json
+    pm2 start replylive

@@ -25,6 +25,43 @@ const DATA_DIR = env('DATA_DIR', path.join(__dirname, 'data'));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const SESSION_COOKIE = 'rl_session';
 
+// One access code for the whole preview, checked here and never sent to the browser.
+// With no code set the sign-in form asks for the email alone, which is only safe on a machine nobody else can reach.
+const SIGNIN_CODE = env('SIGNIN_CODE', '').trim();
+const SIGNIN_TRIES = 20;
+const SIGNIN_WINDOW_MS = 15 * 60 * 1000;
+const signinTries = new Map(); // address -> { count, first }
+
+function signinAddress(req) {
+  const real = req.headers['x-real-ip'];
+  if (real) return String(real).trim();
+  const chain = req.headers['x-forwarded-for'];
+  if (chain) return String(chain).split(',')[0].trim();
+  return (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+// '' when the code is accepted, otherwise the sentence the form shows.
+function checkSigninCode(req, given) {
+  const address = signinAddress(req);
+  const now = Date.now();
+  const seen = signinTries.get(address);
+  if (seen && now - seen.first > SIGNIN_WINDOW_MS) signinTries.delete(address);
+  const tries = signinTries.get(address);
+  if (tries && tries.count >= SIGNIN_TRIES) {
+    return 'Too many wrong codes from this address. Wait fifteen minutes and try again.';
+  }
+  const a = Buffer.from(String(given || '').trim().toUpperCase());
+  const b = Buffer.from(SIGNIN_CODE.toUpperCase());
+  if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+    signinTries.delete(address);
+    return '';
+  }
+  if (tries) tries.count += 1;
+  else signinTries.set(address, { count: 1, first: now });
+  console.log('signin: wrong access code from ' + address);
+  return 'That access code is not right.';
+}
+
 const store = new Store(path.join(DATA_DIR, 'replylive.json'));
 
 function tokenKey() {
@@ -781,14 +818,19 @@ const server = http.createServer(async (req, res) => {
     // ---- sign in / out
     if (p === '/signin' && req.method === 'GET') {
       if (currentUser(req)) return redirect(res, '/dashboard');
-      return sendHtml(res, 200, views.signinPage({ error: url.searchParams.get('error'), email: url.searchParams.get('email') }));
+      return sendHtml(res, 200, views.signinPage({ error: url.searchParams.get('error'), email: url.searchParams.get('email'), code: Boolean(SIGNIN_CODE) }));
     }
     if (p === '/signin.html') return redirect(res, '/signin');
     if (p === '/signin' && req.method === 'POST') {
       const body = parseForm(await readBody(req), req.headers['content-type']);
       const email = String(body.email || '').trim().toLowerCase();
+      const back = (message) => redirect(res, '/signin?error=' + encodeURIComponent(message) + '&email=' + encodeURIComponent(email));
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) {
-        return redirect(res, '/signin?error=' + encodeURIComponent('That email does not look right. Use an address like you@example.com.') + '&email=' + encodeURIComponent(email));
+        return back('That email does not look right. Use an address like you@example.com.');
+      }
+      if (SIGNIN_CODE) {
+        const refusal = checkSigninCode(req, body.code);
+        if (refusal) return back(refusal);
       }
       let user = store.findUserByEmail(email);
       if (!user) user = store.createUser(email);

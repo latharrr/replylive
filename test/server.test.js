@@ -37,8 +37,10 @@ const seed = {
   ],
 };
 
+const CODE = 'PREVIEW-CODE';
+
 async function client(email) {
-  const r = await fetch(base + '/signin', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ email }) });
+  const r = await fetch(base + '/signin', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ email, code: CODE }) });
   const cookie = r.headers.get('set-cookie').split(';')[0];
   const post = async (p, body) => (await fetch(base + p, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
   const load = async () => (await fetch(base + '/api/app', { headers: { cookie } })).json();
@@ -68,7 +70,7 @@ test.before(async () => {
   fs.writeFileSync(path.join(dir, 'replylive.json'), JSON.stringify(seed));
   child = spawn(process.execPath, ['-r', path.join(__dirname, 'support/stub-fetch.js'), 'server.js'], {
     cwd: path.join(__dirname, '..'),
-    env: { PATH: process.env.PATH, PORT, DATA_DIR: dir, SENT_LOG: SENT, TOKEN_ENCRYPTION_KEY: KEY, META_APP_SECRET: 'secret', META_APP_ID: '1', ANTHROPIC_API_KEY: 'k', POLL_MS: '300', YT_POLL_MS: '1500', GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', YOUTUBE_CLIENT_ID: 'x', YOUTUBE_CLIENT_SECRET: 'x' },
+    env: { PATH: process.env.PATH, PORT, DATA_DIR: dir, SENT_LOG: SENT, TOKEN_ENCRYPTION_KEY: KEY, META_APP_SECRET: 'secret', META_APP_ID: '1', ANTHROPIC_API_KEY: 'k', POLL_MS: '300', YT_POLL_MS: '1500', SIGNIN_CODE: CODE, GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', YOUTUBE_CLIENT_ID: 'x', YOUTUBE_CLIENT_SECRET: 'x' },
   });
   child.stdout.on('data', (d) => { out += d; });
   child.stderr.on('data', (d) => { out += d; });
@@ -93,6 +95,25 @@ test('search engines get robots, a sitemap and one address, and unknown pages ar
   assert.ok(!(await get("/<i>'x")).text.includes('<i>'));
   assert.equal((await get('//evil.example/x')).status, 404);
   assert.equal((await get('/app/social.png')).type, 'image/png');
+});
+
+test('sign in needs the access code, and a wrong code opens nothing', async () => {
+  const page = await (await fetch(base + '/signin')).text();
+  assert.match(page, /name="code"/);
+  assert.match(page, /checked on the server/);
+  assert.ok(!page.includes('Anyone who types your email'));
+  const post = (body) => fetch(base + '/signin', { method: 'POST', redirect: 'manual', body: new URLSearchParams(body) });
+  const wrong = await post({ email: 'a@example.com', code: 'not-the-code' });
+  assert.equal(wrong.status, 302);
+  assert.match(wrong.headers.get('location'), /^\/signin\?error=That%20access%20code%20is%20not%20right\.&email=a%40example\.com$/);
+  assert.equal(wrong.headers.get('set-cookie'), null);
+  const none = await post({ email: 'a@example.com' });
+  assert.equal(none.headers.get('set-cookie'), null);
+  const right = await post({ email: 'a@example.com', code: ' preview-code ' });
+  assert.equal(right.status, 302);
+  assert.equal(right.headers.get('location'), '/dashboard');
+  assert.match(right.headers.get('set-cookie'), /^rl_session=/);
+  assert.match(await (await fetch(base + '/signin?error=That%20access%20code%20is%20not%20right.')).text(), /That access code is not right\./);
 });
 
 test('the legal pages open without signing in, and every footer links to them', async () => {
