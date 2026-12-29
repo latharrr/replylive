@@ -417,6 +417,10 @@ async function igName(conn, igsid) {
   }
 }
 
+// Meta names an attachment by kind. Say what it is in words, so a queue row never reads "(attachment, no text)".
+const ATTACHMENT_NAME = { image: 'photo', video: 'video', audio: 'voice note', share: 'post', story_mention: 'story', ig_reel: 'reel', reel: 'reel', sticker: 'sticker', file: 'file', location: 'location' };
+const attachmentName = (type) => ATTACHMENT_NAME[String(type || '').toLowerCase()] || 'attachment';
+
 const igMedia = (conn, id) =>
   place(id, async () => {
     const res = await fetch(meta.graphBase() + '/' + id + '?fields=caption,media_product_type&access_token=' + encodeURIComponent(connToken(conn)));
@@ -658,7 +662,8 @@ async function handleWebhookPayload(payload) {
       const sourceId = 'dm:' + (m.mid || senderId + ':' + (msg.timestamp || ''));
       if (store.findEventBySource(sourceId)) continue;
       const story = m.reply_to && m.reply_to.story ? m.reply_to.story : null;
-      const fallbackText = story ? '(reply to your story, no text)' : m.attachments ? '(attachment, no text)' : '';
+      const attachment = Array.isArray(m.attachments) && m.attachments[0] ? attachmentName(m.attachments[0].type) : null;
+      const fallbackText = story ? '(reply to your story, no text)' : attachment ? '(' + attachment + ', no text)' : '';
       if (looksSystem(m.text || fallbackText)) continue;
       activity.take(user, {
         userId: user.id,
@@ -667,6 +672,7 @@ async function handleWebhookPayload(payload) {
         igsid: senderId,
         username: (await igName(conn, senderId)) || 'Instagram user ' + senderId.slice(-6),
         storyReply: story,
+        attachment,
         text: (m.text || fallbackText).slice(0, 2000),
         messageId: m.mid || null,
         source: 'webhook',

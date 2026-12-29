@@ -48,6 +48,20 @@ test('no combination of switches makes the sentence untrue', async (t) => {
   }
 });
 
+test('approval first off sends a draft that quotes nothing, and approval first on holds it', async () => {
+  const bare = async (i, o, onText) => { onText('Hey! How can I help?'); await tick(); return { grounded: true, reply: 'Hey! How can I help?', sources: [] }; };
+  const off = rig({ approvalFirst: false }, bare);
+  off.add('x', 'hello');
+  await off.flow.arrive('x');
+  assert.equal(off.items.get('x').status, 'sending', 'auto mode must send a draft with no sources');
+  off.flow.timers.forEach(clearTimeout);
+  const on = rig({ approvalFirst: true }, bare);
+  on.add('x', 'hello');
+  await on.flow.arrive('x');
+  assert.equal(on.items.get('x').status, 'ready', 'approval first on never sends by itself');
+  on.flow.timers.forEach(clearTimeout);
+});
+
 test('a blocked topic never holds a draft, even for a moment', async () => {
   const a = rig({ blockedTopics: ['Refunds'] });
   a.add('x', 'refund kab aayega 5 din ho gaye');

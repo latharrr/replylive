@@ -116,6 +116,18 @@ test('sign in needs the access code, and a wrong code opens nothing', async () =
   assert.match(await (await fetch(base + '/signin?error=That%20access%20code%20is%20not%20right.')).text(), /That access code is not right\./);
 });
 
+test('a DM that is only a photo is named as a photo and waits for him to say what to answer', async () => {
+  const before = sent().length;
+  await hook('instagram', { entry: [{ id: 'ig1', messaging: [{ sender: { id: 'photo-sender-1' }, message: { mid: 'mid-photo-1', attachments: [{ type: 'image', payload: { url: 'https://cdn.example/x.jpg' } }] } }] }] });
+  const a = await client('a@example.com');
+  const item = await a.find((i) => i.text === '(photo, no text)');
+  assert.equal(item.status, 'fact');
+  assert.match(item.question, /photo with no words/);
+  assert.equal(item.draft, undefined);
+  await wait(200);
+  assert.equal(sent().length, before, 'nothing may be sent for a message with no words');
+});
+
 test('the legal pages open without signing in, and every footer links to them', async () => {
   const get = async (p) => { const r = await fetch(base + p); return { status: r.status, text: await r.text() }; };
   const footers = [await get('/'), await get('/signin'), await get('/no-such-page')];

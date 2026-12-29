@@ -67,8 +67,9 @@
       if (v.status !== 'ready') return;
       this.patch(id, { fact, section: v.section || item.section || null });
       const win = R.replyWindow(item);
-      // No source means low confidence, so it waits for the creator whatever the switches say.
-      if (o.auto && v.sources.length && R.mode(this.settings(), item.channel) === 'send' && !R.limit(item, out.reply).over && !(win && win.closed)) {
+      // Approval first off means every grounded draft goes out on its own, whether or not it quotes the
+      // information box. The source line stays on the card as information; it decides nothing here.
+      if (o.auto && R.mode(this.settings(), item.channel) === 'send' && !R.limit(item, out.reply).over && !(win && win.closed)) {
         this.hold(id, out.reply, R.AUTO_HOLD, true);
       }
     }

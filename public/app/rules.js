@@ -122,7 +122,7 @@
   function sentenceDetail(settings) {
     if (CHANNELS.every((c) => mode(settings, c) === 'off')) return 'You can still ask for a draft, or write a reply yourself.';
     if (settings.approvalFirst) return 'Nothing goes out until you approve it.';
-    return 'Each reply waits 10 seconds so you can undo it. Anything your information box does not cover comes to you.';
+    return 'Each reply waits 10 seconds so you can undo it. A reply that uses nothing from your information box says so on the card.';
   }
 
   // ---------------------------------------------------------------- queue order and words
@@ -167,7 +167,9 @@
       if (idle) return plural(idle, 'message is', 'messages are') + ' waiting.';
       return items.some(inQueue) ? 'Nothing needs you yet.' : 'All caught up.';
     }
-    let out = plural(need.length, 'reply needs', 'replies need') + ' you.';
+    let out = settings && settings.approvalFirst
+      ? plural(need.length, 'reply is', 'replies are') + ' waiting for your approval.'
+      : plural(need.length, 'reply needs', 'replies need') + ' you.';
     if (soon) out += ' ' + soon + (soon === 1 ? ' is close to its time limit.' : ' are close to their time limit.');
     return out;
   }
