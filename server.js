@@ -505,20 +505,26 @@ async function handleWhatsAppPayload(payload) {
   }
 }
 
-// YouTube has no push channel for comments or live chat, so it is polled while a
-// dashboard is open. Costs: 1 unit for comments, 5 for a live chat check.
+// YouTube has no push channel for comments or live chat, so it is polled. Comments are read for every
+// connected channel, whether or not a dashboard is open, at 1 unit a poll. Live chat costs 5 units a
+// poll and is only worth it while someone is watching, so that part still needs an open dashboard.
 const YT_POLL_MS = Number(env('YT_POLL_MS', '60000'));
 let ytPollBusy = false;
+let ytPollSaid = false;
 
 async function pollYouTubeOnce() {
   if (ytPollBusy) return;
   ytPollBusy = true;
   try {
-    for (const [userId, set] of streams) {
-      if (!set.size) continue;
-      const user = store.getUser(userId);
-      const conn = user ? store.ytConnection(user.id) : null;
-      if (!user || !conn) continue;
+    const connected = store.data.users.filter((u) => store.ytConnection(u.id)).length;
+    if (!ytPollSaid) {
+      ytPollSaid = true;
+      console.log('youtube: polling ' + connected + ' connected channel' + (connected === 1 ? '' : 's') + ' every ' + YT_POLL_MS + 'ms, dashboard open or not');
+    }
+    for (const user of store.data.users.slice()) {
+      const conn = store.ytConnection(user.id);
+      if (!conn) continue;
+      const watching = (streams.get(user.id) || new Set()).size > 0;
       let access;
       try {
         access = await ytAccessToken(conn);
@@ -540,6 +546,7 @@ async function pollYouTubeOnce() {
           if (!isFresh(user, conn, sn.publishedAt)) continue;
           const videoId = t.snippet.videoId;
           const title = await place(videoId, () => youtube.videoTitle(access, videoId));
+          console.log('youtube comment ' + sourceId + ' from ' + (sn.authorDisplayName || 'viewer') + ' on ' + videoId);
           activity.take(user, {
             userId: user.id,
             platform: 'youtube',
@@ -557,6 +564,7 @@ async function pollYouTubeOnce() {
       } catch (e) {
         console.error('youtube comment poll failed:', e.detail || e.message);
       }
+      if (!watching) continue;
       try {
         const live = await youtube.activeBroadcasts(access);
         const b = (live.items || [])[0];
