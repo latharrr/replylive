@@ -161,7 +161,7 @@ test('messages from the old version are carried over, and half sent ones say so'
   assert.equal(items.evt_o4, undefined);
 });
 
-test('a comment is drafted with real sources, undone, then sent once', async () => {
+test('a comment is drafted with real sources, and sends once the moment it is approved', async () => {
   const a = await client('a@example.com');
   await comment('1', 'hoodie kitne ka hai');
   await comment('1', 'hoodie kitne ka hai');
@@ -169,13 +169,10 @@ test('a comment is drafted with real sources, undone, then sent once', async () 
   assert.equal(it.where, 'Reel: Winter hoodie drop');
   assert.equal(it.draft, 'Hoodie \u20b91,299 ka hai.');
   assert.deepEqual(it.sources, [{ section: 'Prices', line: 'Hoodie: \u20b91,299', words: 'Hoodie \u20b91,299' }]);
-  assert.ok((await a.act(it.id, 'approve', { text: 'Pehla' })).ok);
-  assert.ok((await a.act(it.id, 'undo')).ok);
-  assert.equal(sent().filter((s) => s.body.message === 'Pehla').length, 0);
   assert.ok((await a.act(it.id, 'approve', { text: 'Final' })).ok);
   assert.equal((await a.act(it.id, 'approve', { text: 'Final' })).ok, false);
-  await wait(5200);
-  assert.equal((await a.find((i) => i.id === it.id)).status, 'sent');
+  assert.equal((await a.act(it.id, 'undo')).ok, false, 'there is no window to undo in any more');
+  assert.equal((await a.find((i) => i.id === it.id && i.status === 'sent')).status, 'sent');
   assert.deepEqual(sent().filter((s) => /\/1\/replies$/.test(s.to)).map((s) => s.body.message), ['Final']);
 });
 
@@ -213,10 +210,10 @@ test('switches, private replies, WhatsApp and expired logins', async () => {
   assert.equal((await a.post('/api/app/settings', { blockedTopics: ['x'.repeat(61)] })).ok, false);
   await a.post('/api/app/settings', { approvalFirst: false, automation: 'yes', junk: 1 });
   await hook('whatsapp', { entry: [{ changes: [{ value: { metadata: { phone_number_id: 'pn1' }, contacts: [{ wa_id: '91', profile: { name: 'Joseph' } }], messages: [{ id: 'w1', from: '91', timestamp: String(Math.floor(Date.now() / 1000)), text: { body: 'hoodie price' } }] } }] }] });
-  const w = await a.find((i) => i.name === 'Joseph' && i.status === 'sending');
+  const w = await a.find((i) => i.name === 'Joseph' && i.status === 'sent');
   assert.equal(w.auto, true);
   await a.post('/api/app/settings', { automation: false });
-  assert.equal((await a.find((i) => i.id === w.id)).status, 'ready');
+  assert.equal((await a.find((i) => i.id === w.id)).status, 'sent', 'a sent reply is not pulled back');
   assert.deepEqual((await a.load()).state.settings, { automation: false, approvalFirst: false, blockedTopics: ['Refunds'], channels: {} });
 
   await comment('4', 'hoodie size?');
@@ -224,13 +221,13 @@ test('switches, private replies, WhatsApp and expired logins', async () => {
   assert.equal(c.status, 'new');
   assert.ok((await a.act(c.id, 'private', { text: 'In your DM' })).ok);
   assert.ok((await a.act('evt_o1', 'approve', { text: 'EXPIRED' })).ok);
-  await wait(5300);
+  await wait(400);
   assert.deepEqual(sent().filter((s) => s.body.recipient && s.body.recipient.comment_id).map((s) => s.body.message.text), ['In your DM']);
-  const bad = await a.find((i) => i.id === 'evt_o1');
+  const bad = await a.find((i) => i.id === 'evt_o1' && i.status === 'failed');
   assert.equal(bad.status, 'failed');
   assert.equal(bad.draft, 'EXPIRED');
   assert.equal((await a.load()).state.channels.instagram.problem, 'Login expired');
-  assert.equal(sent().filter((s) => s.body.text && s.body.to === '91').length, 0);
+  assert.equal(sent().filter((s) => s.body.text && s.body.to === '91').length, 1, 'the WhatsApp reply went out at once, before automation was switched off');
 
   const r = await a.post('/api/whatsapp/disconnect');
   assert.ok(r.ok, JSON.stringify(r));

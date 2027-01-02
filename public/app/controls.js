@@ -66,7 +66,7 @@ export function mountControls(root, engine, options) {
     const would = [...engine.items.values()].filter((i) => i.status === 'ready' && i.draft && !i.own).slice(0, 2);
     confirm.innerHTML = `<p><b>Let ReplyLive send without asking?</b></p>
       ${would.length ? '<p>These would have gone out by themselves:</p>' + would.map((i) => `<blockquote><span dir="auto">${esc(i.text.slice(0, 90))}</span><b dir="auto">${esc(i.draft)}</b></blockquote>`).join('') : ''}
-      <p>Every new reply will wait 10 seconds, then go out, including one that uses nothing from your information box. Each card says which it is.<span class="stay"></span></p>
+      <p>Every new reply will go out the moment it is written, including one that uses nothing from your information box. Each card says which it is.<span class="stay"></span></p>
       <div class="line"><button class="btn keep" type="button">Keep approving</button><button class="btn go" type="button">Send without asking</button></div>`;
     confirm.hidden = false;
     recount();

@@ -24,8 +24,10 @@
   const NEEDS_YOU = ['ready', 'fact', 'blocked', 'failed'];
   const MIN = 60 * 1000;
   const HOUR = 60 * MIN;
-  const APPROVED_HOLD = 5000;
-  const AUTO_HOLD = 10000;
+  // No wait between deciding and sending: the reply goes the moment it is written or approved.
+  // The undo that used to sit in this window is gone with it.
+  const APPROVED_HOLD = 0;
+  const AUTO_HOLD = 0;
   const LIVE_STALE = 10 * MIN;
 
   const needsYou = (item) => NEEDS_YOU.includes(item.status);
@@ -122,7 +124,7 @@
   function sentenceDetail(settings) {
     if (CHANNELS.every((c) => mode(settings, c) === 'off')) return 'You can still ask for a draft, or write a reply yourself.';
     if (settings.approvalFirst) return 'Nothing goes out until you approve it.';
-    return 'Each reply waits 10 seconds so you can undo it. A reply that uses nothing from your information box says so on the card.';
+    return 'Each reply goes the moment it is written. A reply that uses nothing from your information box says so on the card.';
   }
 
   // ---------------------------------------------------------------- queue order and words

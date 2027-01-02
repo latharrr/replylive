@@ -42,7 +42,7 @@ test('no combination of switches makes the sentence untrue', async (t) => {
         if (/refund/.test(text) && settings.blockedTopics.length) assert.equal(status, 'blocked', says);
         else if (off) assert.equal(status, 'new', says);
         else if (/only drafts/.test(says)) assert.equal(status, 'ready', says);
-        else { assert.match(says, /sends for you/); assert.equal(status, 'sending', says); }
+        else { assert.match(says, /sends for you/); assert.ok(status === 'sending' || status === 'sent', says + ' -> ' + status); }
       }
     }
   }
@@ -53,7 +53,8 @@ test('approval first off sends a draft that quotes nothing, and approval first o
   const off = rig({ approvalFirst: false }, bare);
   off.add('x', 'hello');
   await off.flow.arrive('x');
-  assert.equal(off.items.get('x').status, 'sending', 'auto mode must send a draft with no sources');
+  await tick(20);
+  assert.equal(off.items.get('x').status, 'sent', 'auto mode must send a draft with no sources');
   off.flow.timers.forEach(clearTimeout);
   const on = rig({ approvalFirst: true }, bare);
   on.add('x', 'hello');
@@ -85,15 +86,16 @@ test('a blocked topic never holds a draft, even for a moment', async () => {
   assert.ok(c.seen.every(([, , d]) => !d));
 });
 
-test('holds stop when automation goes off, and undo keeps the text', async () => {
+test('a reply goes out the moment it is written, and switching automation off afterwards does not pull it back', async () => {
   const r = rig({ approvalFirst: false });
   r.add('x', 'hoodie price?');
   await r.flow.arrive('x');
-  assert.equal(r.items.get('x').status, 'sending');
+  await tick(20);
+  assert.equal(r.items.get('x').holdUntil, null, 'nothing is held back');
+  assert.equal(r.items.get('x').status, 'sent');
+  assert.deepEqual(r.sent, [['x', 'Hoodie ₹1,299 ka hai.']]);
   r.change({ automation: false });
-  assert.equal(r.items.get('x').status, 'ready');
-  assert.equal(r.items.get('x').draft, 'Hoodie ₹1,299 ka hai.');
-  assert.equal(r.sent.length, 0);
+  assert.equal(r.items.get('x').status, 'sent', 'a sent reply is not taken back');
 });
 
 test('approve sends once, and a refusal keeps the text', async () => {
@@ -105,8 +107,8 @@ test('approve sends once, and a refusal keeps the text', async () => {
   for (const id of ['x', 'y']) {
     assert.ok(r.flow.approve(id, 'My own words').ok);
     assert.ok(!r.flow.approve(id, 'again').ok);
-    await r.flow.fire(id, r.items.get(id).holdUntil);
   }
+  await tick(20);
   r.flow.timers.forEach(clearTimeout);
   assert.deepEqual(r.sent, [['x', 'My own words']]);
   assert.equal(r.items.get('x').status, 'sent');

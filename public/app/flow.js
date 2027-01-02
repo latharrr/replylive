@@ -85,8 +85,13 @@
       return { status: 'ready', draft: out.reply, sources: R.joinSources(out.reply, out.sources), section: out.section };
     }
 
-    // Every send waits in an undoable hold: 5 seconds after an approval, 10 when automatic.
+    // No wait: a reply is handed to the channel the moment it is written or approved.
+    // With nothing held there is nothing to take back, so undo no longer applies to these.
     hold(id, text, ms, auto) {
+      if (!(ms > 0)) {
+        this.patch(id, { status: 'sending', sentText: text, holdMs: 0, holdUntil: null, auto, error: null });
+        return this.fire(id, null);
+      }
       const until = Date.now() + ms;
       this.patch(id, { status: 'sending', sentText: text, holdMs: ms, holdUntil: until, auto, error: null });
       clearTimeout(this.timers.get(id));
