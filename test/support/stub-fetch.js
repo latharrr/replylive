@@ -26,6 +26,13 @@ globalThis.fetch = async (url, init) => {
   const post = init && init.method === 'POST';
   if (u.includes('api.anthropic.com')) return ai(init);
   if (u.includes('oauth2.googleapis.com')) return json({ access_token: 'yt-access' });
+  if (u.includes('/message_templates')) {
+    if (post) {
+      fs.appendFileSync(process.env.SENT_LOG, JSON.stringify({ to: '/message_templates', body: JSON.parse(init.body) }) + '\n');
+      return json({ id: 'tpl_new', status: 'PENDING', category: 'UTILITY' });
+    }
+    return json({ data: [{ id: 'tpl1', name: 'order_update', status: 'APPROVED', language: 'en_US', category: 'UTILITY', components: [{ type: 'BODY', text: 'Hi! We will get back to you shortly.' }] }] });
+  }
   if (post) {
     const body = JSON.parse(init.body);
     if (JSON.stringify(body).includes('EXPIRED')) return json({ error: { message: 'Invalid OAuth access token', code: 190 } }, 400);

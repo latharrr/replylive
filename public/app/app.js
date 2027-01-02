@@ -2,6 +2,7 @@ import { el, esc, mark, createItem, calm, toast, EASE } from './item.js';
 import { Queue } from './queue.js';
 import { mountControls, holdButton } from './controls.js';
 import { mountInfo } from './info.js';
+import { mountTemplates } from './templates.js';
 import { mountFirstRun, ACCESS } from './first.js';
 
 const R = window.Rules;
@@ -12,9 +13,10 @@ const ICON = {
   sent: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.2 4L16.5 5.5"/></svg>',
   info: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h7l3 3v11H5zM8 9h4M8 12.5h4"/></svg>',
   controls: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.5h6M14 6.5h3M3 13.5h3M11 13.5h6"/><circle cx="11.5" cy="6.5" r="2.3"/><circle cx="8.5" cy="13.5" r="2.3"/></svg>',
+  templates: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.5" width="14" height="4.5" rx="1.5"/><rect x="3" y="10" width="14" height="6.5" rx="2"/><path d="M6 13.5h6"/></svg>',
   search: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="M13 13l4 4"/></svg>',
 };
-const VIEWS = { queue: 'Queue', sent: 'Sent', info: 'Information box' };
+const VIEWS = { queue: 'Queue', sent: 'Sent', templates: 'Templates', info: 'Information box' };
 const small = matchMedia('(max-width: 820px)');
 
 // ---------------------------------------------------------------- which engine
@@ -34,6 +36,7 @@ let engine;
 let queue;
 let info;
 let controls;
+let templates;
 let view = 'queue';
 
 // ---------------------------------------------------------------- announcements
@@ -62,6 +65,7 @@ function go(next, from) {
   document.title = VIEWS[view] + (engine.sample ? ' | ReplyLive demo' : ' | ReplyLive');
   $('mid').scrollTop = 0;
   if (view === 'sent') paintSent();
+  if (view === 'templates' && templates) templates.refresh();
   if (view === 'queue') queue.layout();
   // On a phone the tapped icon travels up and becomes the title's icon.
   const to = $('view-' + view).querySelector('.title-i');
@@ -332,8 +336,8 @@ function keys(e, search) {
 
 // ---------------------------------------------------------------- start
 (async () => {
-  tabs($('tabs'), ['queue', 'sent', 'info']);
-  tabs($('bottom'), ['queue', 'sent', 'info', 'controls']);
+  tabs($('tabs'), ['queue', 'sent', 'templates', 'info']);
+  tabs($('bottom'), ['queue', 'sent', 'templates', 'info', 'controls']);
   $('bottom').append(el('<button class="thumb-pause" type="button"></button>'));
   $('filters').innerHTML = ['all'].concat(R.CHANNELS).map((c) => `<button type="button" data-channel="${c}">${c === 'all' ? 'All' : mark(c) + '<span class="f-name">' + R.CHANNEL_NAME[c] + '</span>'}<b></b></button>`).join('') + '<span class="bar" aria-hidden="true"></span>';
   engine = await boot();
@@ -346,6 +350,7 @@ function keys(e, search) {
   controls = mountControls($('controls'), engine, { onToast: toast, needing: () => needing().length });
   document.querySelector('.controls-rest').append(document.querySelector('.panel-accounts'));
   info = mountInfo($('view-info'), engine, { icon: ICON.info, toast });
+  templates = mountTemplates($('view-templates'), engine, { icon: ICON.templates, toast });
   const tools = $('tools');
   const search = mountSearch(tools);
   tools.append(el('<button class="btn select" type="button">Select</button>'), el('<span class="picking" hidden><button class="btn skip-all" type="button">Skip</button><button class="btn" type="button">Done</button></span>'));

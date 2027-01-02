@@ -462,6 +462,13 @@ async function handleWhatsAppPayload(payload) {
           at: new Date().toISOString(),
         };
         store.data.meta.lastWaStatuses = [rec].concat(store.data.meta.lastWaStatuses || []).slice(0, 10);
+        const tplSend = (store.data.templateSends || []).find((t) => t.wamid && t.wamid === st.id);
+        if (tplSend) {
+          tplSend.status = st.status;
+          tplSend.errors = st.errors || null;
+          tplSend.statusAt = new Date().toISOString();
+          push(tplSend.userId, { kind: 'templates', value: Date.now() });
+        }
         store.save();
         console.log(
           'whatsapp status: ' +
@@ -759,6 +766,65 @@ async function appCall(user, name, body) {
     } catch (e) {
       console.error('try a question failed', e.message);
       return NO((views.plainError(e.message) || 'ReplyLive could not write a draft.') + ' Try again.');
+    }
+  }
+  if (name === 'templates') {
+    const conn = store.waConnection(user.id);
+    if (!conn || !conn.wabaId) return NO('Connect a WhatsApp Business number first. Templates belong to that account.');
+    const token = connToken(conn);
+    if (!token) return NO('The stored WhatsApp token could not be read. Reconnect the number.');
+    try {
+      const templates = await whatsapp.listTemplates(conn.wabaId, token);
+      const mine = (store.data.templateSends || []).filter((t) => t.userId === user.id).slice(0, 20);
+      return { ok: true, templates, sends: mine };
+    } catch (e) {
+      console.error('whatsapp template list failed:', e.detail || e.message);
+      return NO('WhatsApp would not list the templates. ' + (e.detail || e.message));
+    }
+  }
+  if (name === 'template-create') {
+    const conn = store.waConnection(user.id);
+    if (!conn || !conn.wabaId) return NO('Connect a WhatsApp Business number first.');
+    const token = connToken(conn);
+    if (!token) return NO('The stored WhatsApp token could not be read. Reconnect the number.');
+    const tname = String(body.name || '').trim().toLowerCase();
+    const language = String(body.language || '').trim();
+    const category = String(body.category || '').trim().toUpperCase();
+    const text = String(body.body || '').trim();
+    if (!/^[a-z0-9_]{1,512}$/.test(tname)) return NO('A template name uses lowercase letters, numbers and underscores only, like order_update.');
+    if (!/^[a-z]{2,3}(_[A-Z]{2})?$/.test(language)) return NO('Pick a language for the template.');
+    if (!['MARKETING', 'UTILITY', 'AUTHENTICATION'].includes(category)) return NO('Pick a category: utility, marketing or authentication.');
+    if (!text || text.length > 1024) return NO('The message has to be between 1 and 1024 characters.');
+    try {
+      const made = await whatsapp.createTemplate(conn.wabaId, token, { name: tname, language, category, body: text });
+      push(user.id, { kind: 'templates', value: Date.now() });
+      return { ok: true, id: made.id || null, status: made.status || 'PENDING', name: tname, language, category, body: text };
+    } catch (e) {
+      console.error('whatsapp template create failed:', e.detail || e.message);
+      return NO('WhatsApp would not create the template. ' + (e.detail || e.message));
+    }
+  }
+  if (name === 'template-send') {
+    const conn = store.waConnection(user.id);
+    if (!conn) return NO('Connect a WhatsApp Business number first.');
+    const token = connToken(conn);
+    if (!token) return NO('The stored WhatsApp token could not be read. Reconnect the number.');
+    const to = String(body.to || '').replace(/[^0-9]/g, '');
+    const tname = String(body.name || '').trim();
+    const language = String(body.language || '').trim();
+    if (to.length < 8 || to.length > 15) return NO('Type the number with its country code, digits only, like 918221016809.');
+    if (!tname || !language) return NO('Pick a template first.');
+    try {
+      const out = await whatsapp.sendTemplate(conn.phoneNumberId, token, to, { name: tname, language });
+      const wamid = (out.messages && out.messages[0] && out.messages[0].id) || null;
+      const row = { id: 'tpl_' + crypto.randomBytes(6).toString('hex'), userId: user.id, name: tname, language, to, wamid, status: 'sent', at: new Date().toISOString() };
+      store.data.templateSends = [row].concat(store.data.templateSends || []).slice(0, 50);
+      store.save();
+      push(user.id, { kind: 'templates', value: Date.now() });
+      return { ok: true, wamid, to };
+    } catch (e) {
+      console.error('whatsapp template send failed:', e.detail || e.message);
+      return NO('WhatsApp would not send the template. ' + (e.detail || e.message));
     }
   }
   if (name === 'done') {

@@ -93,6 +93,9 @@ class LiveEngine extends Engine {
   }
 
   ask(question, fact) { return call('/api/app/try', { question, fact }); }
+  templates() { return call('/api/app/templates', {}); }
+  createTemplate(t) { return call('/api/app/template-create', t); }
+  sendTemplate(t) { return call('/api/app/template-send', t); }
   connect(channel) { location.href = '/api/' + channel + '/connect'; return new Promise(() => {}); }
   disconnect(channel) { return call('/api/' + channel + '/disconnect', {}); }
   finish() { this.state.onboarded = true; return call('/api/app/done', {}); }

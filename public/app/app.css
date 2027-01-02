@@ -231,3 +231,23 @@ dialog dt { font-weight: 600; } dialog dd { margin: 0; }
   .filters { justify-content: flex-start; }
   .filters button { padding: 0 12px; }
 }
+
+/* WhatsApp templates */
+.tpl { display: grid; gap: 18px; }
+.tpl h2 { font-size: 15px; margin: 0 0 4px; }
+.tpl-new, .tpl-row, .tpl-send { background: #fff; border: 1px solid var(--line, #E3E4E0); border-radius: 14px; padding: 14px 16px; }
+.tpl-new .line, .tpl-row .line { display: flex; gap: 8px; align-items: center; margin: 6px 0 12px; flex-wrap: wrap; }
+.tpl-new input, .tpl-new select, .tpl-new textarea, .tpl-row input { flex: 1 1 220px; min-width: 0; padding: 9px 11px; border: 1px solid var(--line, #E3E4E0); border-radius: 10px; font: inherit; background: #fff; }
+.tpl-new textarea { resize: vertical; }
+.tpl-new label { font-size: 12.5px; color: var(--muted, #6B6F6A); }
+.tpl-list, .tpl-sends { display: grid; gap: 10px; }
+.tpl-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tpl-head small, .tpl-send small { color: var(--muted, #6B6F6A); font-size: 12px; }
+.tpl-body { margin: 8px 0 10px; white-space: pre-wrap; }
+.tpl-chip { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: #EFEFEC; color: #4A4E49; }
+.tpl-chip.approved { background: #E4F3E8; color: #1B6E3C; }
+.tpl-chip.rejected, .tpl-chip.disabled { background: #FBE7E5; color: #B3261E; }
+.tpl-chip.pending { background: #FDF1DC; color: #8A5A00; }
+.tpl-bad { color: #B3261E; font-size: 13.5px; margin: 6px 0; }
+.tpl-empty { color: var(--muted, #6B6F6A); font-size: 13.5px; }
+.tpl-said { font-size: 13px; color: var(--muted, #6B6F6A); }

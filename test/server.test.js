@@ -23,11 +23,11 @@ let child;
 let out = '';
 
 const seed = {
-  users: [{ id: 'usr_a', email: 'a@example.com' }, { id: 'usr_b', email: 'b@example.com' }],
+  users: [{ id: 'usr_a', email: 'a@example.com' }, { id: 'usr_b', email: 'b@example.com' }, { id: 'usr_c', email: 'c@example.com' }],
   settings: { usr_a: { automation: true, approvalFirst: true, blockedTopics: ['Refunds'] } }, // no channels key, as older versions wrote it
   knowledge: { usr_a: 'About: videos\n\n## Prices\nHoodie: \u20b91,299' },
   connections: [{ userId: 'usr_a', igUserId: 'ig1', username: 'maker', tokenEnc: encrypt('t', KEY), connectedAt: ago(1e6) }],
-  waConnections: [{ userId: 'usr_a', phoneNumberId: 'pn1', tokenEnc: encrypt('t', KEY), connectedAt: ago(1e6) }],
+  waConnections: [{ userId: 'usr_a', phoneNumberId: 'pn1', wabaId: 'waba1', tokenEnc: encrypt('t', KEY), connectedAt: ago(1e6) }, { userId: 'usr_c', phoneNumberId: 'pn2', wabaId: 'waba2', tokenEnc: encrypt('t', KEY), connectedAt: ago(1e6) }],
   ytConnections: [{ userId: 'usr_a', channelId: 'me', title: 'Maker', refreshEnc: encrypt('r', KEY), connectedAt: ago(1e6) }],
   events: [
     { id: 'evt_o1', userId: 'usr_a', type: 'comment', sourceId: 'x1', commentId: 'x1', username: 'old', text: 'hoodie?', status: 'draft', draft: 'Old draft', replyText: 'Old draft', receivedAt: ago(5000) },
@@ -232,6 +232,40 @@ test('switches, private replies, WhatsApp and expired logins', async () => {
   const r = await a.post('/api/whatsapp/disconnect');
   assert.ok(r.ok, JSON.stringify(r));
   assert.equal((await a.load()).state.channels.whatsapp.connected, false);
+});
+
+test('a WhatsApp template is created through Meta, listed from Meta, and sent to a number', async () => {
+  const a = await client('c@example.com');
+  const list = await a.post('/api/app/templates', {});
+  assert.ok(list.ok, JSON.stringify(list));
+  assert.equal(list.templates.length, 1);
+  assert.equal(list.templates[0].name, 'order_update');
+  assert.equal(list.templates[0].status, 'APPROVED');
+  assert.equal(list.templates[0].body, 'Hi! We will get back to you shortly.');
+
+  const bad = await a.post('/api/app/template-create', { name: 'Bad Name', language: 'en_US', category: 'UTILITY', body: 'x' });
+  assert.equal(bad.ok, false, 'a name with a space is refused before Meta sees it');
+
+  const made = await a.post('/api/app/template-create', { name: 'order_update_2', language: 'en_US', category: 'UTILITY', body: 'Hello from ReplyLive.' });
+  assert.ok(made.ok, JSON.stringify(made));
+  assert.equal(made.status, 'PENDING');
+  const created = sent().find((x) => x.to === '/message_templates');
+  assert.equal(created.body.name, 'order_update_2');
+  assert.equal(created.body.components[0].text, 'Hello from ReplyLive.');
+
+  const sentBad = await a.post('/api/app/template-send', { name: 'order_update', language: 'en_US', to: '12' });
+  assert.equal(sentBad.ok, false, 'a short number is refused before Meta sees it');
+
+  const out = await a.post('/api/app/template-send', { name: 'order_update', language: 'en_US', to: '+91 82210 16809' });
+  assert.ok(out.ok, JSON.stringify(out));
+  assert.equal(out.to, '918221016809');
+  const after = await a.post('/api/app/templates', {});
+  assert.equal(after.sends.length, 1);
+  assert.equal(after.sends[0].name, 'order_update');
+  assert.equal(after.sends[0].status, 'sent');
+  const wa = sent().find((x) => /\/pn2\/messages$/.test(x.to) && x.body.type === 'template');
+  assert.equal(wa.body.template.name, 'order_update');
+  assert.equal(wa.body.template.language.code, 'en_US');
 });
 
 test('the information box saves, and a question can be tried', async () => {
